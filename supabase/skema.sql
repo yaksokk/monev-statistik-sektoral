@@ -381,7 +381,7 @@ as $$
   )
 $$;
 
--- Soal bisa diubah, dihapus, atau digeser hanya bila quiz belum dibuka dan belum ada yang mengerjakan
+-- Soal bisa diubah penuh (opsi, jumlah opsi) atau digeser hanya bila quiz belum dibuka dan belum ada yang mengerjakan
 create function public.soal_bisa_diubah(p_kegiatan_id uuid, p_quiz public.jenis_quiz)
 returns boolean
 language sql stable security definer set search_path = ''
@@ -1070,7 +1070,8 @@ $$;
 -- ---------- quiz: sisi admin ----------
 
 -- Membuat soal (p_id kosong) atau mengubah soal. Setelah quiz dibuka atau ada yang mengerjakan:
--- hanya teks soal, kunci, dan pembahasan yang boleh berubah (opsi harus sama persis), dan dicatat di log.
+-- hanya teks soal, teks opsi, kunci, dan pembahasan yang boleh berubah (jumlah opsi harus sama,
+-- karena jawaban disimpan sebagai indeks opsi), dan dicatat di log.
 create function public.simpan_soal(
   p_id uuid,
   p_kegiatan_id uuid,
@@ -1139,8 +1140,8 @@ begin
     v_id := p_id;
 
     v_bisa_ubah := public.soal_bisa_diubah(p_kegiatan_id, p_quiz);
-    if not v_bisa_ubah and v_lama.opsi is distinct from v_opsi then
-      raise exception 'Teks, jumlah, dan urutan opsi tidak bisa diubah setelah quiz dibuka.';
+    if not v_bisa_ubah and array_length(v_lama.opsi, 1) is distinct from array_length(v_opsi, 1) then
+      raise exception 'Jumlah opsi tidak bisa diubah setelah quiz dibuka.';
     end if;
 
     update public.soal_quiz set pertanyaan = v_pertanyaan, opsi = v_opsi where id = p_id;
@@ -1151,7 +1152,9 @@ begin
         insert into public.log_perubahan_quiz (kegiatan_id, quiz, jenis, soal_id, kunci_lama, kunci_baru, admin_nama)
         values (p_kegiatan_id, p_quiz, 'kunci', p_id, v_lama.kunci, p_kunci, public.nama_saya());
       end if;
-      if v_lama.pertanyaan is distinct from v_pertanyaan or v_lama.pembahasan is distinct from v_pembahasan then
+      if v_lama.pertanyaan is distinct from v_pertanyaan
+         or v_lama.pembahasan is distinct from v_pembahasan
+         or v_lama.opsi is distinct from v_opsi then
         insert into public.log_perubahan_quiz (kegiatan_id, quiz, jenis, soal_id, admin_nama)
         values (p_kegiatan_id, p_quiz, 'edit', p_id, public.nama_saya());
       end if;
@@ -1202,8 +1205,8 @@ begin
   end if;
 end $$;
 
--- Hanya sebelum quiz dibuka dan belum ada yang mengerjakan. Mengembalikan true bila waktu buka
--- ikut dikosongkan karena tidak ada soal aktif tersisa.
+-- Boleh juga setelah quiz dibuka: jawaban pegawai untuk soal ini ikut terhapus (cascade) dan nilai
+-- dihitung ulang. Mengembalikan true bila waktu buka ikut dikosongkan karena tidak ada soal aktif tersisa.
 create function public.hapus_soal(p_soal_id uuid)
 returns boolean
 language plpgsql security definer set search_path = ''
@@ -1225,10 +1228,6 @@ begin
 
   perform 1 from public.pengaturan_quiz q
   where q.kegiatan_id = v.kegiatan_id and q.quiz = v.quiz for update;
-
-  if not public.soal_bisa_diubah(v.kegiatan_id, v.quiz) then
-    raise exception 'Soal tidak bisa dihapus karena quiz sudah dibuka atau sudah ada yang mengerjakan. Nonaktifkan saja.';
-  end if;
 
   delete from public.soal_quiz where id = p_soal_id;
   perform public.rapikan_urutan_soal(v.kegiatan_id, v.quiz);

@@ -7,6 +7,7 @@ interface Props {
   nama: string; // "Pre-Test" atau "Post-Test"
   deskripsi: string;
   href: string; // halaman pengerjaan dan hasil quiz
+  linkEksternal?: string; // jika diisi, tombol Mulai Mengerjakan membuka link ini (mis. Google Form)
   pengaturan: PengaturanQuiz | undefined; // undefined = admin belum mengatur quiz ini
   jumlahSoal: number; // soal aktif
   ringkasan: Pick<RingkasanHasil, "nilai" | "benar" | "total"> | null; // null = belum selesai
@@ -22,6 +23,7 @@ export default function KartuQuiz({
   nama,
   deskripsi,
   href,
+  linkEksternal,
   pengaturan,
   jumlahSoal,
   ringkasan,
@@ -83,6 +85,15 @@ export default function KartuQuiz({
             <p className="mt-3 rounded-lg bg-surface-muted px-3 py-2 text-sm text-ink-muted">
               {pesan}
             </p>
+          ) : linkEksternal ? (
+            <a
+              href={linkEksternal}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={KELAS_TOMBOL}
+            >
+              Mulai Mengerjakan
+            </a>
           ) : (
             <Link href={href} className={KELAS_TOMBOL}>
               Mulai Mengerjakan

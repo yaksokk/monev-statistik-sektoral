@@ -8,6 +8,10 @@ import { waktuSekarang } from "@/lib/presensi";
 
 const PEMBINAAN = 1;
 
+// Pre-Test lewat Google Form. Isi `undefined` untuk kembali memakai soal di web.
+const LINK_GFORM_PRETEST: string | undefined =
+  "https://docs.google.com/forms/d/e/1FAIpQLScXo6UE8PVwnMBq4uFZYECQhKr1eSvd2haYC9gsZ6OP4rNi8g/viewform";
+
 interface Props {
   searchParams: Promise<{ bab?: string }>;
 }
@@ -35,7 +39,6 @@ export default async function Pembinaan1Page({ searchParams }: Props) {
     babList.findIndex((b) => b.id === bab),
   );
 
-
   return (
     <div className="space-y-6">
       <header>
@@ -50,6 +53,7 @@ export default async function Pembinaan1Page({ searchParams }: Props) {
           nama="Pre-Test"
           deskripsi="Uji pemahaman dasar sebelum mempelajari modul."
           href="/opd/pembinaan-1/pre-test"
+          linkEksternal={LINK_GFORM_PRETEST}
           pengaturan={pre.pengaturan}
           jumlahSoal={pre.jumlahSoal}
           ringkasan={pre.hasil}

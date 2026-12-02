@@ -9,8 +9,10 @@ import { waktuSekarang } from "@/lib/presensi";
 const PEMBINAAN = 1;
 
 // Pre-Test lewat Google Form. Isi `undefined` untuk kembali memakai soal di web.
-const LINK_GFORM_PRETEST: string | undefined =
-  "https://docs.google.com/forms/d/e/1FAIpQLScXo6UE8PVwnMBq4uFZYECQhKr1eSvd2haYC9gsZ6OP4rNi8g/viewform";
+// const LINK_GFORM_PRETEST: string | undefined =
+//   "https://docs.google.com/forms/d/e/1FAIpQLScXo6UE8PVwnMBq4uFZYECQhKr1eSvd2haYC9gsZ6OP4rNi8g/viewform";
+// Isi link Google Form untuk Pre-Test lewat Google Form. `undefined` = soal di web.
+const LINK_GFORM_PRETEST: string | undefined = undefined;
 
 interface Props {
   searchParams: Promise<{ bab?: string }>;

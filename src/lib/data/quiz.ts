@@ -9,6 +9,7 @@ import type {
   JenisQuiz,
   Kegiatan,
   LogPerubahanQuiz,
+  NilaiManualQuiz,
   Opd,
   PengaturanQuiz,
   Pengguna,
@@ -117,7 +118,7 @@ export async function ambilQuizPegawai(
   if (!quizAktif(kegiatan, jenis)) return { ...kosong, aktif: false };
 
   const supabase = await buatKlienServer();
-  const [pengaturanRes, jumlahRes, hasilRes, izinRes] = await Promise.all([
+  const [pengaturanRes, jumlahRes, hasilRes, izinRes, manualRes] = await Promise.all([
     supabase
       .from("pengaturan_quiz")
       .select(KOLOM_PENGATURAN)
@@ -139,11 +140,19 @@ export async function ambilQuizPegawai(
       .eq("kegiatan_id", kegiatan.id)
       .eq("quiz", jenis)
       .maybeSingle(),
+    supabase
+      .from("nilai_manual_quiz")
+      .select("nilai, diinput_pada")
+      .eq("pengguna_id", penggunaId)
+      .eq("kegiatan_id", kegiatan.id)
+      .eq("quiz", jenis)
+      .maybeSingle(),
   ]);
   if (pengaturanRes.error) throw new Error(`Gagal membaca pengaturan quiz: ${pengaturanRes.error.message}`);
   if (jumlahRes.error) throw new Error(`Gagal membaca jumlah soal: ${jumlahRes.error.message}`);
   if (hasilRes.error) throw new Error(`Gagal membaca hasil quiz: ${hasilRes.error.message}`);
   if (izinRes.error) throw new Error(`Gagal membaca izin quiz: ${izinRes.error.message}`);
+  if (manualRes.error) throw new Error(`Gagal membaca nilai quiz: ${manualRes.error.message}`);
 
   const data: DataQuizPegawai = {
     aktif: true,
@@ -207,6 +216,21 @@ export async function ambilQuizPegawai(
     return data;
   }
 
+  // nilai dari luar web yang diinput admin: hanya nilai, tanpa jawaban dan review
+  const manual = manualRes.data as { nilai: number | string; diinput_pada: string } | null;
+  if (manual) {
+    data.hasil = {
+      nilai: Number(manual.nilai),
+      benar: 0,
+      salah: 0,
+      total: 0,
+      selesai: isoKeLokal(manual.diinput_pada),
+      otomatis: false,
+      manual: true,
+    };
+    return data;
+  }
+
   if (rincian) data.sesi = await ambilSesiSaya(kegiatan.id, jenis, penggunaId);
   return data;
 }
@@ -262,6 +286,7 @@ export type DataQuizAdmin = {
   pengaturanList: PengaturanQuiz[];
   hasilList: HasilQuiz[];
   izinList: IzinKerjaUlang[];
+  nilaiManualList: NilaiManualQuiz[];
   logList: LogPerubahanQuiz[];
 };
 
@@ -283,6 +308,15 @@ type BarisIzin = {
   admin_nama: string;
 };
 
+type BarisNilaiManual = {
+  kegiatan_id: string;
+  quiz: JenisQuiz;
+  pengguna_id: string;
+  nilai: number | string;
+  admin_nama: string;
+  diinput_pada: string;
+};
+
 type BarisLog = {
   id: string;
   kegiatan_id: string;
@@ -291,6 +325,8 @@ type BarisLog = {
   soal_id: string | null;
   kunci_lama: number | null;
   kunci_baru: number | null;
+  nilai_lama: number | string | null;
+  nilai_baru: number | string | null;
   pengguna_id: string | null;
   admin_nama: string;
   waktu: string;
@@ -304,7 +340,16 @@ export async function ambilDataQuizAdmin(kegiatanId: string): Promise<DataQuizAd
   const { error: errFinal } = await supabase.rpc("finalkan_sesi_kedaluwarsa", { p_kegiatan_id: kegiatanId });
   if (errFinal) throw new Error(`Gagal memeriksa sesi quiz: ${errFinal.message}`);
 
-  const [opdRes, pegawaiRes, soalRes, pengaturanRes, hasilRes, izinRes, logRes] = await Promise.all([
+  const [
+    opdRes,
+    pegawaiRes,
+    soalRes,
+    pengaturanRes,
+    hasilRes,
+    izinRes,
+    nilaiManualRes,
+    logRes,
+  ] = await Promise.all([
     supabase.from("opd").select("id, nama, singkatan").order("nama"),
     supabase.from("profil").select("id, nama, email, opd_id").eq("peran", "operator").order("nama"),
     supabase
@@ -320,8 +365,14 @@ export async function ambilDataQuizAdmin(kegiatanId: string): Promise<DataQuizAd
       .select("kegiatan_id, quiz, pengguna_id, diberikan_pada, admin_nama")
       .eq("kegiatan_id", kegiatanId),
     supabase
+      .from("nilai_manual_quiz")
+      .select("kegiatan_id, quiz, pengguna_id, nilai, admin_nama, diinput_pada")
+      .eq("kegiatan_id", kegiatanId),
+    supabase
       .from("log_perubahan_quiz")
-      .select("id, kegiatan_id, quiz, jenis, soal_id, kunci_lama, kunci_baru, pengguna_id, admin_nama, waktu")
+      .select(
+        "id, kegiatan_id, quiz, jenis, soal_id, kunci_lama, kunci_baru, nilai_lama, nilai_baru, pengguna_id, admin_nama, waktu",
+      )
       .eq("kegiatan_id", kegiatanId)
       .order("waktu"),
   ]);
@@ -331,6 +382,7 @@ export async function ambilDataQuizAdmin(kegiatanId: string): Promise<DataQuizAd
   if (pengaturanRes.error) throw new Error(`Gagal membaca pengaturan quiz: ${pengaturanRes.error.message}`);
   if (hasilRes.error) throw new Error(`Gagal membaca hasil quiz: ${hasilRes.error.message}`);
   if (izinRes.error) throw new Error(`Gagal membaca izin quiz: ${izinRes.error.message}`);
+  if (nilaiManualRes.error) throw new Error(`Gagal membaca nilai manual: ${nilaiManualRes.error.message}`);
   if (logRes.error) throw new Error(`Gagal membaca log quiz: ${logRes.error.message}`);
 
   const penggunaList: Pengguna[] = (
@@ -369,6 +421,14 @@ export async function ambilDataQuizAdmin(kegiatanId: string): Promise<DataQuizAd
       diberikanPada: isoKeLokal(i.diberikan_pada),
       admin: i.admin_nama,
     })),
+    nilaiManualList: (nilaiManualRes.data as BarisNilaiManual[]).map((n) => ({
+      penggunaId: n.pengguna_id,
+      kegiatanId: n.kegiatan_id,
+      quizId: n.quiz,
+      nilai: Number(n.nilai),
+      admin: n.admin_nama,
+      diinputPada: isoKeLokal(n.diinput_pada),
+    })),
     logList: (logRes.data as BarisLog[]).map((l) => ({
       id: l.id,
       kegiatanId: l.kegiatan_id,
@@ -377,6 +437,8 @@ export async function ambilDataQuizAdmin(kegiatanId: string): Promise<DataQuizAd
       soalId: l.soal_id ?? undefined,
       kunciLama: l.kunci_lama ?? undefined,
       kunciBaru: l.kunci_baru ?? undefined,
+      nilaiLama: l.nilai_lama === null ? undefined : Number(l.nilai_lama),
+      nilaiBaru: l.nilai_baru === null ? undefined : Number(l.nilai_baru),
       penggunaId: l.pengguna_id ?? undefined,
       admin: l.admin_nama,
       waktu: isoKeLokal(l.waktu),

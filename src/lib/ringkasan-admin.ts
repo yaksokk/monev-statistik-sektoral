@@ -7,6 +7,7 @@ import type {
   ItemDokumen,
   JenisQuiz,
   Kegiatan,
+  NilaiManualQuiz,
   Opd,
   PengaturanQuiz,
   Pengguna,
@@ -28,6 +29,7 @@ export interface DataDashboardAdmin {
   soalList: SoalQuiz[];
   pengaturanList: PengaturanQuiz[];
   hasilList: HasilQuiz[];
+  nilaiManualList: NilaiManualQuiz[];
   itemList: ItemDokumen[];
   dokumenList: Dokumen[]; // dokumen semua pegawai pada kegiatan terpilih
 }
@@ -100,6 +102,7 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
   const soalPre = soalQuiz(data.soalList, kegiatan.id, "pretest");
   const soalPost = soalQuiz(data.soalList, kegiatan.id, "posttest");
   const hasilKegiatan = data.hasilList.filter((h) => h.kegiatanId === kegiatan.id);
+  const manualKegiatan = data.nilaiManualList.filter((n) => n.kegiatanId === kegiatan.id);
   const tampilNGain = nGainTersedia(kegiatan);
   const opdPerId = new Map(data.opdList.map((o) => [o.id, o]));
 
@@ -118,11 +121,16 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
     .map((pegawai) => {
       const opd = opdPerId.get(pegawai.opdId!)!;
       const hasilPegawai = hasilKegiatan.filter((h) => h.penggunaId === pegawai.id);
+      const manualPegawai = manualKegiatan.filter((n) => n.penggunaId === pegawai.id);
 
       const hadir = hitungKehadiranPegawai(pegawai.id, sesi, data.presensiList);
 
-      const preTest = aktif.pretest ? ambilNilaiQuiz(hasilPegawai, "pretest", soalPre) : null;
-      const postTest = aktif.posttest ? ambilNilaiQuiz(hasilPegawai, "posttest", soalPost) : null;
+      const preTest = aktif.pretest
+        ? ambilNilaiQuiz(hasilPegawai, "pretest", soalPre, manualPegawai)
+        : null;
+      const postTest = aktif.posttest
+        ? ambilNilaiQuiz(hasilPegawai, "posttest", soalPost, manualPegawai)
+        : null;
       const nGain = tampilNGain ? hitungNGain(preTest, postTest) : null;
 
       // aturan yang sama dengan Dashboard OPD

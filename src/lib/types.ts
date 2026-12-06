@@ -140,6 +140,16 @@ export interface IzinKerjaUlang {
   admin: string;
 }
 
+// Nilai quiz yang diinput admin untuk pegawai yang mengerjakan di luar web. Tidak pernah bersamaan dengan HasilQuiz
+export interface NilaiManualQuiz {
+  penggunaId: string;
+  kegiatanId: string;
+  quizId: JenisQuiz;
+  nilai: number; // 0-100
+  admin: string;
+  diinputPada: string; // yyyy-mm-ddTHH:mm
+}
+
 // ---- Sisi pegawai: soal tanpa kunci. Kunci dan pembahasan baru terbaca setelah jawaban terkirim ----
 
 export interface SoalPegawai {
@@ -164,6 +174,7 @@ export interface RingkasanHasil {
   total: number;
   selesai: string; // yyyy-mm-ddTHH:mm
   otomatis: boolean;
+  manual?: boolean; // true = nilai diinput admin; benar, salah, dan total tidak berarti
 }
 
 export interface ReviewSoal {
@@ -185,7 +196,14 @@ export interface DataQuizPegawai {
   sesi: SesiPegawai | null; // hanya bila diminta dan pegawai sedang mengerjakan
 }
 
-export type JenisLogQuiz = "kunci" | "nonaktif" | "aktifkan" | "izin_ulang" | "edit";
+export type JenisLogQuiz =
+  | "kunci"
+  | "nonaktif"
+  | "aktifkan"
+  | "izin_ulang"
+  | "edit"
+  | "nilai_manual"
+  | "hapus_nilai_manual";
 
 export interface LogPerubahanQuiz {
   id: string;
@@ -195,8 +213,10 @@ export interface LogPerubahanQuiz {
   soalId?: string; // untuk kunci, nonaktif, aktifkan
   kunciLama?: number; // hanya untuk jenis "kunci"
   kunciBaru?: number;
+  nilaiLama?: number; // untuk nilai_manual (bila diubah) dan hapus_nilai_manual
+  nilaiBaru?: number; // hanya untuk nilai_manual
   opdId?: string; // lama, tidak dipakai lagi
-  penggunaId?: string; // hanya untuk jenis "izin_ulang"
+  penggunaId?: string; // untuk izin_ulang, nilai_manual, hapus_nilai_manual
   admin: string;
   waktu: string; // yyyy-mm-ddTHH:mm
 }

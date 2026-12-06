@@ -36,6 +36,7 @@ export default async function DashboardAdmin() {
       soalList: quiz.soalList,
       pengaturanList: quiz.pengaturanList,
       hasilList: quiz.hasilList,
+      nilaiManualList: quiz.nilaiManualList,
       itemList,
       dokumenList,
     };

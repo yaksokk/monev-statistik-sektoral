@@ -1,14 +1,20 @@
 import { hitungHasil, quizAktif } from "@/lib/quiz";
-import type { HasilQuiz, Kegiatan, SoalQuiz } from "@/lib/types";
+import type { HasilQuiz, Kegiatan, NilaiManualQuiz, SoalQuiz } from "@/lib/types";
 
 export const AMBANG_PRETEST = 70; // nilai
 export const AMBANG_POSTTEST = 70; 
 
 
-// hasil sudah difilter per OPD; null bila quiz belum dikerjakan
-export function ambilNilaiQuiz(hasil: HasilQuiz[], quizId: string, soal: SoalQuiz[]) {
+// hasil dan nilaiManual sudah difilter per pegawai; null bila quiz belum dikerjakan
+export function ambilNilaiQuiz(
+  hasil: HasilQuiz[],
+  quizId: string,
+  soal: SoalQuiz[],
+  nilaiManual: NilaiManualQuiz[] = [],
+) {
   const h = hasil.find((x) => x.quizId === quizId);
-  return h ? hitungHasil(soal, h.jawaban).nilai : null;
+  if (h) return hitungHasil(soal, h.jawaban).nilai;
+  return nilaiManual.find((x) => x.quizId === quizId)?.nilai ?? null;
 }
 
 // N-Gain = (post - pre) / (100 - pre). Pre 100 tidak bisa dihitung

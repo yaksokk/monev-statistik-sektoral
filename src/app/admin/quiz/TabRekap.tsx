@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { RotateCcw, Search } from "lucide-react";
+import { useState, type FormEvent } from "react";
+import { Pencil, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { formatNGain, hitungNGain, nGainTersedia } from "@/lib/dashboard";
 import {
@@ -20,6 +20,7 @@ import type {
   IzinKerjaUlang,
   JenisQuiz,
   Kegiatan,
+  NilaiManualQuiz,
   Opd,
   PengaturanQuiz,
   Pengguna,
@@ -38,8 +39,19 @@ import {
 } from "./ui";
 
 export type TargetIzin = { penggunaId: string; jenis: JenisQuiz };
+export type TargetNilai = TargetIzin;
 
 const kunciSel = (t: TargetIzin) => `${t.penggunaId}:${t.jenis}`;
+
+const POLA_NILAI = /^\d{1,3}([.,]\d)?$/;
+
+// "82,5" atau "82.5" menjadi 82.5; null bila bukan angka 0-100 dengan maksimal 1 angka desimal
+function bacaNilai(teks: string): number | null {
+  const t = teks.trim();
+  if (!POLA_NILAI.test(t)) return null;
+  const n = Number(t.replace(",", "."));
+  return n >= 0 && n <= 100 ? n : null;
+}
 
 type Props = {
   kegiatan: Kegiatan;
@@ -49,9 +61,12 @@ type Props = {
   soalList: SoalQuiz[]; // soal kegiatan ini
   pengaturanList: PengaturanQuiz[]; // pengaturan kegiatan ini
   hasil: HasilQuiz[]; // hasil kegiatan ini
+  nilaiManual: NilaiManualQuiz[]; // nilai manual kegiatan ini
   izin: IzinKerjaUlang[]; // izin kegiatan ini
   sekarang: string | null;
   onIzin: (target: TargetIzin[]) => Promise<string | null>; // teks galat, atau null bila berhasil
+  onSimpanNilai: (target: TargetNilai, nilai: number) => Promise<string | null>;
+  onHapusNilai: (target: TargetNilai) => Promise<string | null>;
 };
 
 export default function TabRekap({
@@ -62,9 +77,12 @@ export default function TabRekap({
   soalList,
   pengaturanList,
   hasil,
+  nilaiManual,
   izin,
   sekarang,
   onIzin,
+  onSimpanNilai,
+  onHapusNilai,
 }: Props) {
   const [cari, setCari] = useState("");
   const [pilihan, setPilihan] = useState<string[]>([]);
@@ -72,6 +90,12 @@ export default function TabRekap({
   const [konfirmasi, setKonfirmasi] = useState<TargetIzin[] | null>(null);
   const [prosesIzin, setProsesIzin] = useState(false);
   const [galatIzin, setGalatIzin] = useState<string | null>(null);
+  const [formNilai, setFormNilai] = useState<{ target: TargetNilai; teks: string; ada: boolean } | null>(
+    null,
+  );
+  const [hapusNilai, setHapusNilai] = useState<TargetNilai | null>(null);
+  const [prosesNilai, setProsesNilai] = useState(false);
+  const [galatNilai, setGalatNilai] = useState<string | null>(null);
 
   const dataJenis = JENIS_QUIZ.map((jenis) => ({
     jenis,
@@ -84,6 +108,15 @@ export default function TabRekap({
   const namaPegawai = (id: string) => penggunaList.find((p) => p.id === id)?.nama ?? id;
   const hasilDari = (penggunaId: string, jenis: JenisQuiz) =>
     hasil.find((h) => h.penggunaId === penggunaId && h.quizId === jenis);
+  const manualDari = (penggunaId: string, jenis: JenisQuiz) =>
+    nilaiManual.find((n) => n.penggunaId === penggunaId && n.quizId === jenis);
+
+  // Nilai dari hasil web, atau nilai manual bila tidak ada hasil web; null bila belum ada
+  function nilaiPegawai(penggunaId: string, jenis: JenisQuiz) {
+    const h = hasilDari(penggunaId, jenis);
+    if (h) return hitungHasil(dataDari(jenis).soal, h.jawaban).nilai;
+    return manualDari(penggunaId, jenis)?.nilai ?? null;
+  }
 
   const kata = cari.trim().toLowerCase();
   const pegawaiTampil = penggunaList.filter((p) =>
@@ -137,6 +170,60 @@ export default function TabRekap({
     setPilihan([]);
   }
 
+  /* ---------------------------- nilai manual ---------------------------- */
+
+  function bukaFormNilai(target: TargetNilai) {
+    const m = manualDari(target.penggunaId, target.jenis);
+    setGalatNilai(null);
+    setFormNilai({ target, teks: m ? String(m.nilai).replace(".", ",") : "", ada: !!m });
+  }
+
+  function bukaHapusNilai(target: TargetNilai) {
+    setGalatNilai(null);
+    setHapusNilai(target);
+  }
+
+  function tutupNilai() {
+    setFormNilai(null);
+    setHapusNilai(null);
+    setGalatNilai(null);
+  }
+
+  const nilaiIsian = formNilai ? bacaNilai(formNilai.teks) : null;
+  const galatIsian =
+    formNilai && formNilai.teks.trim() !== "" && nilaiIsian === null
+      ? "Isi nilai 0 sampai 100, maksimal 1 angka di belakang koma."
+      : null;
+  const nilaiDihapus = hapusNilai ? manualDari(hapusNilai.penggunaId, hapusNilai.jenis) : undefined;
+
+  // Galat dari server (mis. pegawai sudah punya hasil web) tampil di dalam dialog
+  async function simpanNilai(e: FormEvent) {
+    e.preventDefault();
+    if (!formNilai || nilaiIsian === null || prosesNilai) return;
+    setProsesNilai(true);
+    setGalatNilai(null);
+    const galat = await onSimpanNilai(formNilai.target, nilaiIsian);
+    setProsesNilai(false);
+    if (galat) {
+      setGalatNilai(galat);
+      return;
+    }
+    tutupNilai();
+  }
+
+  async function terapkanHapusNilai() {
+    if (!hapusNilai || prosesNilai) return;
+    setProsesNilai(true);
+    setGalatNilai(null);
+    const galat = await onHapusNilai(hapusNilai);
+    setProsesNilai(false);
+    if (galat) {
+      setGalatNilai(galat);
+      return;
+    }
+    tutupNilai();
+  }
+
   // jenis yang batas akhirnya sudah lewat, izinnya baru berlaku setelah batas akhir baru diatur
   const jenisDitutup = konfirmasi
     ? [...new Set(konfirmasi.map((t) => t.jenis))].filter(
@@ -147,7 +234,9 @@ export default function TabRekap({
     ? konfirmasi
         .filter(
           (t) =>
-            t.jenis === "pretest" && dataDari("posttest").aktif && !!hasilDari(t.penggunaId, "posttest"),
+            t.jenis === "pretest" &&
+            dataDari("posttest").aktif &&
+            nilaiPegawai(t.penggunaId, "posttest") !== null,
         )
         .map((t) => namaPegawai(t.penggunaId))
     : [];
@@ -157,21 +246,17 @@ export default function TabRekap({
   // N-Gain kosong ("–") bila salah satu quiz belum dikerjakan atau dimatikan
   function teksNGain(penggunaId: string) {
     if (!nGainBerlaku) return "–";
-    const nilai = (jenis: JenisQuiz) => {
-      const h = hasilDari(penggunaId, jenis);
-      return h ? hitungHasil(dataDari(jenis).soal, h.jawaban).nilai : null;
-    };
-    const n = hitungNGain(nilai("pretest"), nilai("posttest"));
+    const n = hitungNGain(nilaiPegawai(penggunaId, "pretest"), nilaiPegawai(penggunaId, "posttest"));
     return n === null ? "–" : formatNGain(n);
   }
 
   function sel(penggunaId: string, jenis: JenisQuiz) {
     const d = dataDari(jenis);
     if (!d.aktif) return <span className="text-ink-muted">–</span>;
+    const t = { penggunaId, jenis };
     const h = hasilDari(penggunaId, jenis);
     if (h) {
       const r = hitungHasil(d.soal, h.jawaban);
-      const t = { penggunaId, jenis };
       return (
         <div className="flex items-center gap-2">
           {!arsip && (
@@ -197,11 +282,50 @@ export default function TabRekap({
         </div>
       );
     }
+
+    const m = manualDari(penggunaId, jenis);
+    if (m) {
+      return (
+        <div className="flex items-center gap-2">
+          <span className="tabular font-semibold text-ink">{formatNilai(m.nilai)}</span>
+          {!arsip && (
+            <>
+              <button
+                type="button"
+                onClick={() => bukaFormNilai(t)}
+                aria-label={`Ubah nilai ${namaPegawai(penggunaId)} untuk ${LABEL_QUIZ[jenis]}`}
+                className={tombolSekunder}
+              >
+                <Pencil className="size-4" aria-hidden />
+              </button>
+              <button
+                type="button"
+                onClick={() => bukaHapusNilai(t)}
+                aria-label={`Hapus nilai ${namaPegawai(penggunaId)} untuk ${LABEL_QUIZ[jenis]}`}
+                className={tombolSekunder}
+              >
+                <Trash2 className="size-4" aria-hidden />
+              </button>
+            </>
+          )}
+        </div>
+      );
+    }
+
     const diizinkan = izin.some((i) => i.penggunaId === penggunaId && i.quizId === jenis);
-    return diizinkan ? (
-      <Lencana kelas={LENCANA.kuning}>Diizinkan mengerjakan ulang</Lencana>
-    ) : (
-      <Lencana kelas={LENCANA.netral}>Belum mengerjakan</Lencana>
+    return (
+      <div className="flex flex-wrap items-center gap-2">
+        {diizinkan ? (
+          <Lencana kelas={LENCANA.kuning}>Diizinkan mengerjakan ulang</Lencana>
+        ) : (
+          <Lencana kelas={LENCANA.netral}>Belum mengerjakan</Lencana>
+        )}
+        {!arsip && (
+          <button type="button" onClick={() => bukaFormNilai(t)} className={tombolSekunder}>
+            Input nilai
+          </button>
+        )}
+      </div>
     );
   }
 
@@ -291,7 +415,8 @@ export default function TabRekap({
       )}
       <p className="mt-3 text-xs text-ink-muted">
         Klik nilai untuk melihat jawaban pegawai. Izin kerjakan ulang menghapus hasil lama pegawai itu; setelah batas
-        akhir pertama lewat, hanya pegawai yang diizinkan yang bisa mengerjakan lagi.
+        akhir pertama lewat, hanya pegawai yang diizinkan yang bisa mengerjakan lagi. Pegawai yang mengerjakan di
+        luar web bisa diberi nilai lewat tombol Input nilai.
       </p>
 
       <Dialog buka={!!hasilDetail} onTutup={() => setDetail(null)} judul="Detail pengerjaan" lebar={LEBAR_DIALOG}>
@@ -419,6 +544,84 @@ export default function TabRekap({
               </button>
               <button type="button" onClick={terapkan} disabled={prosesIzin} className={tombolBahaya}>
                 Hapus hasil dan izinkan
+              </button>
+            </div>
+          </>
+        )}
+      </Dialog>
+
+      <Dialog
+        buka={!!formNilai}
+        onTutup={tutupNilai}
+        judul={formNilai?.ada ? "Ubah nilai" : "Input nilai"}
+      >
+        {formNilai && (
+          <form onSubmit={simpanNilai} className="space-y-4">
+            <p className="text-sm text-ink-muted">
+              {namaPegawai(formNilai.target.penggunaId)}, {LABEL_QUIZ[formNilai.target.jenis]}. Untuk pegawai yang
+              mengerjakan di luar web.
+            </p>
+            <div className="space-y-1.5">
+              <label htmlFor="input-nilai" className="text-sm font-medium text-ink">
+                Nilai (0 sampai 100)
+              </label>
+              <input
+                id="input-nilai"
+                type="text"
+                inputMode="decimal"
+                autoComplete="off"
+                value={formNilai.teks}
+                onChange={(e) => setFormNilai({ ...formNilai, teks: e.target.value })}
+                aria-invalid={!!galatIsian}
+                aria-describedby={galatIsian ? "galat-input-nilai" : undefined}
+                className={kolomInput}
+              />
+              {galatIsian && (
+                <p id="galat-input-nilai" role="alert" className="text-xs text-status-revisi-fg">
+                  {galatIsian}
+                </p>
+              )}
+            </div>
+            <p className="text-xs text-ink-muted">
+              Setelah nilai disimpan, pegawai tidak bisa mengerjakan quiz ini di web. Untuk mengerjakan di web,
+              hapus nilainya dulu.
+            </p>
+            {galatNilai && (
+              <p role="alert" className="text-sm text-status-revisi-fg">
+                {galatNilai}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={tutupNilai} disabled={prosesNilai} className={tombolSekunder}>
+                Batal
+              </button>
+              <button type="submit" disabled={nilaiIsian === null || prosesNilai} className={tombolUtama}>
+                Simpan nilai
+              </button>
+            </div>
+          </form>
+        )}
+      </Dialog>
+
+      <Dialog buka={!!hapusNilai} onTutup={tutupNilai} judul="Hapus nilai?">
+        {hapusNilai && nilaiDihapus && (
+          <>
+            <p className="text-sm text-ink-muted">
+              Nilai <span className="tabular font-medium text-ink">{formatNilai(nilaiDihapus.nilai)}</span> untuk{" "}
+              {namaPegawai(hapusNilai.penggunaId)} pada {LABEL_QUIZ[hapusNilai.jenis]} akan dihapus. Setelah itu
+              pegawai belum punya nilai untuk quiz ini, dan nilainya bisa diinput lagi.
+            </p>
+            {galatNilai && (
+              <p role="alert" className="text-sm text-status-revisi-fg">
+                {galatNilai}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={tutupNilai} disabled={prosesNilai} className={tombolSekunder}>
+                Batal
+              </button>
+              <button type="button" onClick={terapkanHapusNilai} disabled={prosesNilai} className={tombolBahaya}>
+                Hapus nilai
               </button>
             </div>
           </>

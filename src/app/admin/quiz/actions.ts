@@ -166,3 +166,49 @@ export async function beriIzinKerjaUlang(kegiatanId: string, target: TargetIzinA
   revalidatePath(HALAMAN);
   return { ok: true };
 }
+
+// Nilai 0-100 dari pegawai yang mengerjakan di luar web. Ditolak server bila pegawai sudah punya hasil web
+export async function simpanNilaiManual(
+  kegiatanId: string,
+  jenis: JenisQuiz,
+  penggunaId: string,
+  nilai: number,
+): Promise<Hasil> {
+  if (!UUID.test(kegiatanId) || !jenisValid(jenis) || !UUID.test(penggunaId)) return TIDAK_VALID;
+  if (typeof nilai !== "number" || !Number.isFinite(nilai) || nilai < 0 || nilai > 100) {
+    return { ok: false, pesan: "Nilai harus antara 0 dan 100." };
+  }
+  await ambilAdmin();
+
+  const supabase = await buatKlienServer();
+  const { error } = await supabase.rpc("simpan_nilai_manual", {
+    p_kegiatan_id: kegiatanId,
+    p_quiz: jenis,
+    p_pengguna_id: penggunaId,
+    p_nilai: nilai,
+  });
+  if (error) return { ok: false, pesan: pesanGalat(error) };
+
+  revalidatePath(HALAMAN);
+  return { ok: true };
+}
+
+export async function hapusNilaiManual(
+  kegiatanId: string,
+  jenis: JenisQuiz,
+  penggunaId: string,
+): Promise<Hasil> {
+  if (!UUID.test(kegiatanId) || !jenisValid(jenis) || !UUID.test(penggunaId)) return TIDAK_VALID;
+  await ambilAdmin();
+
+  const supabase = await buatKlienServer();
+  const { error } = await supabase.rpc("hapus_nilai_manual", {
+    p_kegiatan_id: kegiatanId,
+    p_quiz: jenis,
+    p_pengguna_id: penggunaId,
+  });
+  if (error) return { ok: false, pesan: pesanGalat(error) };
+
+  revalidatePath(HALAMAN);
+  return { ok: true };
+}

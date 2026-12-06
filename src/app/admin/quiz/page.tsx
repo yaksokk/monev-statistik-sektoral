@@ -26,6 +26,7 @@ export default async function KelolaQuizPage() {
           pengaturanList={data.pengaturanList}
           hasilList={data.hasilList}
           izinList={data.izinList}
+          nilaiManualList={data.nilaiManualList}
           logList={data.logList}
         />
       ) : (

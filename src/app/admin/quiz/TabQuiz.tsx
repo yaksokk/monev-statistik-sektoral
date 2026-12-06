@@ -8,12 +8,14 @@ import { AMBANG_POSTTEST } from "@/lib/dashboard";
 import {
   LABEL_QUIZ,
   dampakPerubahan,
+  formatNilai,
   hurufOpsi,
   quizAktif,
   soalAktif,
   soalBisaDiubah,
   statusWaktuQuiz,
   validasiPengaturan,
+  
   type HasilValidasi,
   type MasukanPengaturan,
 } from "@/lib/quiz";
@@ -64,6 +66,9 @@ const LABEL_LOG = {
   nonaktif: "menonaktifkan soal",
   aktifkan: "mengaktifkan soal",
   izin_ulang: "mengizinkan kerjakan ulang",
+  nilai_manual: "menginput nilai",
+  hapus_nilai_manual: "menghapus nilai",
+  
 } as const;
 
 /* ------------------------------ pengaturan ------------------------------ */
@@ -402,6 +407,8 @@ type Props = {
   pengaturan: PengaturanQuiz | undefined;
   soal: SoalQuiz[]; // soal quiz ini, sudah urut
   hasil: HasilQuiz[]; // hasil quiz ini pada kegiatan ini
+  jumlahNilaiManual: number; // pegawai yang nilainya diinput admin
+  namaPegawai: (id: string) => string;
   log: LogPerubahanQuiz[];
   sekarang: string | null;
   aksi: AksiTabQuiz;
@@ -415,6 +422,8 @@ export default function TabQuiz({
   pengaturan,
   soal,
   hasil,
+  jumlahNilaiManual,
+  namaPegawai,
   log,
   sekarang,
   aksi,
@@ -607,7 +616,7 @@ export default function TabQuiz({
         jenis={jenis}
         pengaturan={pengaturan}
         jumlahSoalAktif={soalAktif(soal).length}
-        jumlahHasil={hasil.length}
+        jumlahHasil={hasil.length + jumlahNilaiManual}
         totalPegawai={totalPegawai}
         sekarang={sekarang}
         arsip={arsip}
@@ -782,11 +791,19 @@ export default function TabQuiz({
                 l.jenis === "kunci" && l.kunciLama !== undefined && l.kunciBaru !== undefined
                   ? `, ${hurufOpsi(l.kunciLama)} menjadi ${hurufOpsi(l.kunciBaru)}`
                   : "";
+              const nama = l.penggunaId ? namaPegawai(l.penggunaId) : "";
+              const detailNilai =
+                l.jenis === "nilai_manual" && l.nilaiBaru !== undefined
+                  ? `, ${nama}: ${l.nilaiLama !== undefined ? `${formatNilai(l.nilaiLama)} menjadi ` : ""}${formatNilai(l.nilaiBaru)}`
+                  : l.jenis === "hapus_nilai_manual" && l.nilaiLama !== undefined
+                    ? `, ${nama} (${formatNilai(l.nilaiLama)})`
+                    : "";
               return (
                 <li key={l.id}>
                   <span className="tabular">{teksWaktu(l.waktu, "–")}</span>: {l.admin} {LABEL_LOG[l.jenis]}
                   {s ? ` "${ringkas(s.pertanyaan)}"` : ""}
                   {detailKunci}
+                  {detailNilai}
                 </li>
               );
             })}

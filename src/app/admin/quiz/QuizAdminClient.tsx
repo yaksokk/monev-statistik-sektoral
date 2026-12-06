@@ -10,6 +10,7 @@ import type {
   JenisQuiz,
   Kegiatan,
   LogPerubahanQuiz,
+  NilaiManualQuiz,
   Opd,
   PengaturanQuiz,
   Pengguna,
@@ -18,13 +19,15 @@ import type {
 import {
   beriIzinKerjaUlang,
   geserSoalQuiz,
+  hapusNilaiManual,
   hapusSoalQuiz,
+  simpanNilaiManual,
   simpanPengaturanQuiz,
   simpanSoalQuiz,
   ubahAktifSoalQuiz,
 } from "./actions";
 import TabQuiz, { type AksiTabQuiz, type DataSoal, type EditTerkunci } from "./TabQuiz";
-import TabRekap, { type TargetIzin } from "./TabRekap";
+import TabRekap, { type TargetIzin, type TargetNilai } from "./TabRekap";
 
 type NamaTab = JenisQuiz | "rekap";
 
@@ -38,6 +41,7 @@ type Props = {
   pengaturanList: PengaturanQuiz[];
   hasilList: HasilQuiz[];
   izinList: IzinKerjaUlang[];
+  nilaiManualList: NilaiManualQuiz[];
   logList: LogPerubahanQuiz[];
 };
 
@@ -49,6 +53,7 @@ export default function QuizAdminClient({
   pengaturanList,
   hasilList,
   izinList,
+  nilaiManualList,
   logList,
 }: Props) {
   const [sekarang, setSekarang] = useState<string | null>(null);
@@ -56,7 +61,7 @@ export default function QuizAdminClient({
   const [pesan, setPesan] = useState("");
 
   // Waktu dihitung di browser, diperbarui tiap 30 detik agar status quiz ikut berubah
-    useEffect(() => {
+  useEffect(() => {
     const awal = setTimeout(() => setSekarang(waktuSekarang()), 0);
     const timer = setInterval(() => setSekarang(waktuSekarang()), 30_000);
     return () => {
@@ -66,6 +71,7 @@ export default function QuizAdminClient({
   }, []);
 
   const arsip = !!kg.arsip;
+  const namaPegawai = (id: string) => penggunaList.find((p) => p.id === id)?.nama ?? "pegawai";
 
   // Semua aksi mengembalikan teks galat, atau null bila berhasil
   async function simpanPengaturan(jenis: JenisQuiz, m: Parameters<AksiTabQuiz["simpanPengaturan"]>[0]) {
@@ -106,27 +112,27 @@ export default function QuizAdminClient({
   }
 
   // Setelah quiz dibuka: hanya teks soal, pembahasan, dan kunci yang boleh berubah (opsi tetap)
-async function editTerkunci(jenis: JenisQuiz, id: string, d: EditTerkunci) {
-  const s = soalList.find((x) => x.id === id);
-  if (!s) return "Soal tidak ditemukan.";
-  if (d.opsi.length !== s.opsi.length) return "Jumlah opsi tidak boleh berubah.";
-  const kunciBerubah = s.kunci !== d.kunci;
-  const teksBerubah =
-    s.pertanyaan !== d.pertanyaan ||
-    s.pembahasan !== d.pembahasan ||
-    s.opsi.some((o, j) => o !== d.opsi[j]);
-  if (!kunciBerubah && !teksBerubah) return null;
+  async function editTerkunci(jenis: JenisQuiz, id: string, d: EditTerkunci) {
+    const s = soalList.find((x) => x.id === id);
+    if (!s) return "Soal tidak ditemukan.";
+    if (d.opsi.length !== s.opsi.length) return "Jumlah opsi tidak boleh berubah.";
+    const kunciBerubah = s.kunci !== d.kunci;
+    const teksBerubah =
+      s.pertanyaan !== d.pertanyaan ||
+      s.pembahasan !== d.pembahasan ||
+      s.opsi.some((o, j) => o !== d.opsi[j]);
+    if (!kunciBerubah && !teksBerubah) return null;
 
-  const r = await simpanSoalQuiz(kg.id, jenis, id, {
-    pertanyaan: d.pertanyaan,
-    opsi: d.opsi,
-    kunci: d.kunci,
-    pembahasan: d.pembahasan,
-  });
-  if (!r.ok) return r.pesan;
-  setPesan(kunciBerubah ? "Soal diperbarui, nilai OPD dihitung ulang." : "Soal diperbarui.");
-  return null;
-}
+    const r = await simpanSoalQuiz(kg.id, jenis, id, {
+      pertanyaan: d.pertanyaan,
+      opsi: d.opsi,
+      kunci: d.kunci,
+      pembahasan: d.pembahasan,
+    });
+    if (!r.ok) return r.pesan;
+    setPesan(kunciBerubah ? "Soal diperbarui, nilai OPD dihitung ulang." : "Soal diperbarui.");
+    return null;
+  }
 
   async function ubahAktif(id: string, aktif: boolean) {
     const r = await ubahAktifSoalQuiz(id, aktif);
@@ -139,6 +145,20 @@ async function editTerkunci(jenis: JenisQuiz, id: string, d: EditTerkunci) {
     const r = await beriIzinKerjaUlang(kg.id, target);
     if (!r.ok) return r.pesan;
     setPesan(`${target.length} pegawai diizinkan mengerjakan ulang.`);
+    return null;
+  }
+
+  async function simpanNilai(t: TargetNilai, nilai: number) {
+    const r = await simpanNilaiManual(kg.id, t.jenis, t.penggunaId, nilai);
+    if (!r.ok) return r.pesan;
+    setPesan(`Nilai ${LABEL_QUIZ[t.jenis]} ${namaPegawai(t.penggunaId)} disimpan.`);
+    return null;
+  }
+
+  async function hapusNilai(t: TargetNilai) {
+    const r = await hapusNilaiManual(kg.id, t.jenis, t.penggunaId);
+    if (!r.ok) return r.pesan;
+    setPesan(`Nilai ${LABEL_QUIZ[t.jenis]} ${namaPegawai(t.penggunaId)} dihapus.`);
     return null;
   }
 
@@ -161,7 +181,6 @@ async function editTerkunci(jenis: JenisQuiz, id: string, d: EditTerkunci) {
 
   return (
     <div className="space-y-6">
-
       <p role="status" className="min-h-5 text-sm text-ink-muted">
         {pesan}
       </p>
@@ -198,9 +217,12 @@ async function editTerkunci(jenis: JenisQuiz, id: string, d: EditTerkunci) {
             soalList={soalList}
             pengaturanList={pengaturanList}
             hasil={hasilList}
+            nilaiManual={nilaiManualList}
             izin={izinList}
             sekarang={sekarang}
             onIzin={berikanIzin}
+            onSimpanNilai={simpanNilai}
+            onHapusNilai={hapusNilai}
           />
         ) : (
           <TabQuiz
@@ -212,6 +234,8 @@ async function editTerkunci(jenis: JenisQuiz, id: string, d: EditTerkunci) {
             pengaturan={cariPengaturan(pengaturanList, kg.id, tab)}
             soal={soalQuiz(soalList, kg.id, tab)}
             hasil={hasilList.filter((h) => h.quizId === tab)}
+            jumlahNilaiManual={nilaiManualList.filter((n) => n.quizId === tab).length}
+            namaPegawai={namaPegawai}
             log={logList.filter((l) => l.quizId === tab)}
             sekarang={sekarang}
             aksi={aksiUntuk(tab)}

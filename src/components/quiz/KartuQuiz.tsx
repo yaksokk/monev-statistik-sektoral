@@ -10,7 +10,7 @@ interface Props {
   linkEksternal?: string; // jika diisi, tombol Mulai Mengerjakan membuka link ini (mis. Google Form)
   pengaturan: PengaturanQuiz | undefined; // undefined = admin belum mengatur quiz ini
   jumlahSoal: number; // soal aktif
-  ringkasan: Pick<RingkasanHasil, "nilai" | "benar" | "total"> | null; // null = belum selesai
+  ringkasan: Pick<RingkasanHasil, "nilai" | "benar" | "total" | "manual"> | null; // null = belum selesai
   sekarang: string; // yyyy-mm-ddTHH:mm
   diizinkan?: boolean; // pegawai punya izin kerjakan ulang dari admin
   prasyarat?: { terpenuhi: boolean; pesan: string };
@@ -61,17 +61,21 @@ export default function KartuQuiz({
                 {formatNilai(ringkasan.nilai)}
               </dd>
             </div>
-            <div className="rounded-lg bg-status-disetujui-bg p-4">
-              <dt className="text-sm text-status-disetujui-fg">Jawaban benar</dt>
-              <dd className="tabular text-3xl font-semibold text-status-disetujui-fg">
-                {ringkasan.benar}
-                <span className="text-base font-normal"> dari {ringkasan.total}</span>
-              </dd>
-            </div>
+            {!ringkasan.manual && (
+              <div className="rounded-lg bg-status-disetujui-bg p-4">
+                <dt className="text-sm text-status-disetujui-fg">Jawaban benar</dt>
+                <dd className="tabular text-3xl font-semibold text-status-disetujui-fg">
+                  {ringkasan.benar}
+                  <span className="text-base font-normal"> dari {ringkasan.total}</span>
+                </dd>
+              </div>
+            )}
           </dl>
-          <Link href={href} className={KELAS_TOMBOL}>
-            Lihat Hasil &amp; Review
-          </Link>
+          {!ringkasan.manual && (
+            <Link href={href} className={KELAS_TOMBOL}>
+              Lihat Hasil &amp; Review
+            </Link>
+          )}
         </>
       ) : (
         <>

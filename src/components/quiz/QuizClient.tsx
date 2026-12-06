@@ -74,6 +74,25 @@ function HasilQuiz({
   review: ReviewSoal[];
 }) {
   const { benar, salah, total, nilai } = hasil;
+
+  // nilai diinput admin: hanya nilai, tanpa jawaban dan pembahasan
+  if (hasil.manual) {
+    return (
+      <section
+        aria-label="Ringkasan hasil"
+        className="rounded-card border border-line bg-surface p-5 shadow-card"
+      >
+        <h2 className="text-lg font-semibold text-ink">{pengaturan.judul}</h2>
+        <dl className="mt-4 max-w-xs">
+          <div className="rounded-lg bg-primary-soft p-4">
+            <dt className="text-sm text-ink-muted">Nilai</dt>
+            <dd className="tabular text-3xl font-semibold text-primary">{formatNilai(nilai)}</dd>
+          </div>
+        </dl>
+      </section>
+    );
+  }
+
   const waktuSelesai = formatWaktu(hasil.selesai);
 
   return (

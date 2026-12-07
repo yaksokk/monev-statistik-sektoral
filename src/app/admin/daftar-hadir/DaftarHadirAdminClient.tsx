@@ -267,12 +267,14 @@ export default function DaftarHadirAdminClient({
   const [terpilih, setTerpilih] = useState<{ penggunaId: string; sesiId: string } | null>(null);
   const [konfirmasi, setKonfirmasi] = useState(false);
   const [cari, setCari] = useState("");
+  const [filterOpd, setFilterOpd] = useState("");
+  const [filterStatus, setFilterStatus] = useState<"semua" | "lulus" | "belum">("semua");
   const [pesan, setPesan] = useState("");
   const [proses, setProses] = useState(false);
   const [galatAksi, setGalatAksi] = useState("");
 
   // Waktu WITA dihitung di browser, diperbarui tiap 30 detik agar status sesi ikut berubah
-    useEffect(() => {
+  useEffect(() => {
     const awal = setTimeout(() => setSekarang(waktuSekarang()), 0);
     const timer = setInterval(() => setSekarang(waktuSekarang()), 30_000);
     return () => {
@@ -297,14 +299,27 @@ export default function DaftarHadirAdminClient({
 
   // OPD sebagai judul kelompok, pegawai sebagai baris; pencarian cocok ke OPD atau nama pegawai
   const kata = cari.trim().toLowerCase();
+  const filterAktif = filterOpd !== "" || filterStatus !== "semua";
   const kelompok = opdList
+    .filter((opd) => filterOpd === "" || opd.id === filterOpd)
     .map((opd) => {
       const semua = pegawaiList.filter((p) => p.opdId === opd.id);
       const cocokOpd = `${opd.nama} ${opd.singkatan}`.toLowerCase().includes(kata);
-      const tampil = cocokOpd ? semua : semua.filter((p) => p.nama.toLowerCase().includes(kata));
+      const hasilCari = cocokOpd ? semua : semua.filter((p) => p.nama.toLowerCase().includes(kata));
+      const tampil =
+        filterStatus === "semua"
+          ? hasilCari
+          : hasilCari.filter((p) => {
+              const k = hitungKehadiranPegawai(p.id, sesi, presensi);
+              const lulus = apakahLulusKehadiran(k.persen, kegiatan);
+              return filterStatus === "lulus" ? lulus : !lulus;
+            });
       return { opd, semua, tampil, cocokOpd };
     })
-    .filter((k) => k.tampil.length > 0 || (k.cocokOpd && k.semua.length === 0));
+    .filter(
+      (k) =>
+        k.tampil.length > 0 || (filterStatus === "semua" && k.cocokOpd && k.semua.length === 0),
+    );
 
   async function jalankan(aksi: () => Promise<Hasil>, pesanOk: string): Promise<string | null> {
     const h = await aksi();
@@ -513,6 +528,55 @@ export default function DaftarHadirAdminClient({
               className={`${kolomInput} pl-9`}
             />
           </div>
+        </div>
+
+        {/* filter rekap kehadiran */}
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <label htmlFor="filter-opd" className="text-xs font-medium text-ink-muted">
+              OPD
+            </label>
+            <select
+              id="filter-opd"
+              value={filterOpd}
+              onChange={(e) => setFilterOpd(e.target.value)}
+              className={`${kolomInput} sm:w-72`}
+            >
+              <option value="">Semua OPD</option>
+              {opdList.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.nama}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-1.5">
+            <label htmlFor="filter-status" className="text-xs font-medium text-ink-muted">
+              Status kehadiran
+            </label>
+            <select
+              id="filter-status"
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value as "semua" | "lulus" | "belum")}
+              className={`${kolomInput} sm:w-48`}
+            >
+              <option value="semua">Semua</option>
+              <option value="lulus">Lulus (≥ {kegiatan.ambangKehadiran}%)</option>
+              <option value="belum">Belum lulus</option>
+            </select>
+          </div>
+          {filterAktif && (
+            <button
+              type="button"
+              onClick={() => {
+                setFilterOpd("");
+                setFilterStatus("semua");
+              }}
+              className={tombolSekunder}
+            >
+              Reset filter
+            </button>
+          )}
         </div>
 
         {sesi.length === 0 ? (

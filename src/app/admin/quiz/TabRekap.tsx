@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { Fragment, useState, type FormEvent } from "react";
 import { Pencil, RotateCcw, Search, Trash2 } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
 import { formatNGain, hitungNGain, nGainTersedia } from "@/lib/dashboard";
@@ -118,10 +118,16 @@ export default function TabRekap({
     return manualDari(penggunaId, jenis)?.nilai ?? null;
   }
 
+    // OPD sebagai judul kelompok, pegawai sebagai baris; pencarian cocok ke OPD atau nama pegawai
   const kata = cari.trim().toLowerCase();
-  const pegawaiTampil = penggunaList.filter((p) =>
-    `${p.nama} ${namaOpd(p.opdId)}`.toLowerCase().includes(kata),
-  );
+  const kelompok = opdList
+    .map((opd) => {
+      const semua = penggunaList.filter((p) => p.opdId === opd.id);
+      const cocokOpd = `${opd.nama} ${opd.singkatan}`.toLowerCase().includes(kata);
+      const tampil = cocokOpd ? semua : semua.filter((p) => p.nama.toLowerCase().includes(kata));
+      return { opd, semua, tampil, cocokOpd };
+    })
+    .filter((k) => k.tampil.length > 0 || (k.cocokOpd && k.semua.length === 0));
 
   const hasilDetail = detail ? hasilDari(detail.penggunaId, detail.jenis) : undefined;
   const soalDetail = detail ? dataDari(detail.jenis).soal : [];
@@ -370,8 +376,8 @@ export default function TabRekap({
         </div>
       )}
 
-      {pegawaiTampil.length === 0 ? (
-        <p className="py-8 text-center text-sm text-ink-muted">Tidak ada pegawai yang cocok.</p>
+      {kelompok.length === 0 ? (
+        <p className="py-8 text-center text-sm text-ink-muted">Tidak ada OPD atau pegawai yang cocok.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-208 text-left text-sm">
@@ -394,20 +400,38 @@ export default function TabRekap({
                 </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-line">
-              {pegawaiTampil.map((p) => (
-                <tr key={p.id}>
-                  <td className="px-3 py-3">
-                    <span className="block font-medium text-ink">{p.nama}</span>
-                    <span className="block text-xs text-ink-muted">{namaOpd(p.opdId)}</span>
-                  </td>
-                  {JENIS_QUIZ.map((j) => (
-                    <td key={j} className="px-3 py-3">
-                      {sel(p.id, j)}
-                    </td>
-                  ))}
-                  <td className="tabular px-3 py-3 text-ink">{teksNGain(p.id)}</td>
-                </tr>
+                        <tbody className="divide-y divide-line">
+              {kelompok.map(({ opd, tampil }) => (
+                <Fragment key={opd.id}>
+                  <tr className="bg-surface-muted/60">
+                    <th
+                      scope="colgroup"
+                      colSpan={JENIS_QUIZ.length + 2}
+                      className="px-3 py-2 text-left text-sm font-semibold text-ink"
+                    >
+                      {opd.nama}
+                    </th>
+                  </tr>
+                  {tampil.length === 0 ? (
+                    <tr>
+                      <td colSpan={JENIS_QUIZ.length + 2} className="px-3 py-3 text-ink-muted">
+                        Belum ada pegawai terdaftar.
+                      </td>
+                    </tr>
+                  ) : (
+                    tampil.map((p) => (
+                      <tr key={p.id}>
+                        <td className="px-3 py-3 font-medium text-ink">{p.nama}</td>
+                        {JENIS_QUIZ.map((j) => (
+                          <td key={j} className="px-3 py-3">
+                            {sel(p.id, j)}
+                          </td>
+                        ))}
+                        <td className="tabular px-3 py-3 text-ink">{teksNGain(p.id)}</td>
+                      </tr>
+                    ))
+                  )}
+                </Fragment>
               ))}
             </tbody>
           </table>

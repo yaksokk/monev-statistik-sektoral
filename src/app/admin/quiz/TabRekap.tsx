@@ -42,6 +42,7 @@ export type TargetIzin = { penggunaId: string; jenis: JenisQuiz };
 export type TargetNilai = TargetIzin;
 
 type FilterStatus = "semua" | "lengkap" | "belum";
+type Urutan = "default" | "ngain" | JenisQuiz;
 
 const kunciSel = (t: TargetIzin) => `${t.penggunaId}:${t.jenis}`;
 
@@ -89,6 +90,7 @@ export default function TabRekap({
   const [cari, setCari] = useState("");
   const [filterOpd, setFilterOpd] = useState("");
   const [filterStatus, setFilterStatus] = useState<FilterStatus>("semua");
+  const [urut, setUrut] = useState<Urutan>("default");
   const [pilihan, setPilihan] = useState<string[]>([]);
   const [detail, setDetail] = useState<TargetIzin | null>(null);
   const [konfirmasi, setKonfirmasi] = useState<TargetIzin[] | null>(null);
@@ -129,7 +131,20 @@ export default function TabRekap({
 
   // OPD sebagai judul kelompok, pegawai sebagai baris; pencarian cocok ke OPD atau nama pegawai
   const kata = cari.trim().toLowerCase();
-  const filterAktif = filterOpd !== "" || filterStatus !== "semua";
+  const filterAktif = filterOpd !== "" || filterStatus !== "semua" || urut !== "default";
+
+  // Nilai acuan pengurutan; yang belum punya nilai dianggap paling rendah (turun ke bawah)
+  function nilaiUrut(penggunaId: string): number {
+    if (urut === "default") return 0;
+    if (urut === "ngain") {
+      const n = nGainTersedia(kegiatan)
+        ? hitungNGain(nilaiPegawai(penggunaId, "pretest"), nilaiPegawai(penggunaId, "posttest"))
+        : null;
+      return n === null ? -Infinity : n;
+    }
+    return nilaiPegawai(penggunaId, urut) ?? -Infinity;
+  }
+
   const kelompok = opdList
     .filter((opd) => filterOpd === "" || opd.id === filterOpd)
     .map((opd) => {
@@ -142,7 +157,13 @@ export default function TabRekap({
           : hasilCari.filter((p) =>
               filterStatus === "lengkap" ? sudahLengkap(p.id) : !sudahLengkap(p.id),
             );
-      return { opd, semua, tampil, cocokOpd };
+      const diurut =
+        urut === "default"
+          ? tampil
+          : [...tampil].sort(
+              (a, b) => nilaiUrut(b.id) - nilaiUrut(a.id) || a.nama.localeCompare(b.nama),
+            );
+      return { opd, semua, tampil: diurut, cocokOpd };
     })
     .filter(
       (k) =>
@@ -412,12 +433,34 @@ export default function TabRekap({
             <option value="belum">Belum lengkap</option>
           </select>
         </div>
+        <div className="space-y-1.5">
+          <label htmlFor="urut-quiz" className="text-xs font-medium text-ink-muted">
+            Urutkan
+          </label>
+          <select
+            id="urut-quiz"
+            value={urut}
+            onChange={(e) => setUrut(e.target.value as Urutan)}
+            className={`${kolomInput} sm:w-60`}
+          >
+            <option value="default">Nama pegawai (A-Z)</option>
+            {dataJenis
+              .filter((d) => d.aktif)
+              .map((d) => (
+                <option key={d.jenis} value={d.jenis}>
+                  Nilai {LABEL_QUIZ[d.jenis]} tertinggi
+                </option>
+              ))}
+            {nGainBerlaku && <option value="ngain">N-Gain tertinggi</option>}
+          </select>
+        </div>
         {filterAktif && (
           <button
             type="button"
             onClick={() => {
               setFilterOpd("");
               setFilterStatus("semua");
+              setUrut("default");
             }}
             className={tombolSekunder}
           >

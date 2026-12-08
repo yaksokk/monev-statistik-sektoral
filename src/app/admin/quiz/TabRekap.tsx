@@ -41,6 +41,8 @@ import {
 export type TargetIzin = { penggunaId: string; jenis: JenisQuiz };
 export type TargetNilai = TargetIzin;
 
+type FilterStatus = "semua" | "lengkap" | "belum";
+
 const kunciSel = (t: TargetIzin) => `${t.penggunaId}:${t.jenis}`;
 
 const POLA_NILAI = /^\d{1,3}([.,]\d)?$/;
@@ -85,6 +87,8 @@ export default function TabRekap({
   onHapusNilai,
 }: Props) {
   const [cari, setCari] = useState("");
+  const [filterOpd, setFilterOpd] = useState("");
+  const [filterStatus, setFilterStatus] = useState<FilterStatus>("semua");
   const [pilihan, setPilihan] = useState<string[]>([]);
   const [detail, setDetail] = useState<TargetIzin | null>(null);
   const [konfirmasi, setKonfirmasi] = useState<TargetIzin[] | null>(null);
@@ -104,6 +108,7 @@ export default function TabRekap({
     pengaturan: cariPengaturan(pengaturanList, kegiatan.id, jenis),
   }));
   const dataDari = (jenis: JenisQuiz) => dataJenis.find((d) => d.jenis === jenis)!;
+  const jenisAktif = dataJenis.filter((d) => d.aktif).map((d) => d.jenis);
   const namaOpd = (id: string | undefined) => opdList.find((o) => o.id === id)?.nama ?? "–";
   const namaPegawai = (id: string) => penggunaList.find((p) => p.id === id)?.nama ?? id;
   const hasilDari = (penggunaId: string, jenis: JenisQuiz) =>
@@ -118,16 +123,31 @@ export default function TabRekap({
     return manualDari(penggunaId, jenis)?.nilai ?? null;
   }
 
-    // OPD sebagai judul kelompok, pegawai sebagai baris; pencarian cocok ke OPD atau nama pegawai
+  // Lengkap = semua quiz yang dipakai pada kegiatan ini sudah punya nilai (dari web atau manual)
+  const sudahLengkap = (penggunaId: string) =>
+    jenisAktif.every((j) => nilaiPegawai(penggunaId, j) !== null);
+
+  // OPD sebagai judul kelompok, pegawai sebagai baris; pencarian cocok ke OPD atau nama pegawai
   const kata = cari.trim().toLowerCase();
+  const filterAktif = filterOpd !== "" || filterStatus !== "semua";
   const kelompok = opdList
+    .filter((opd) => filterOpd === "" || opd.id === filterOpd)
     .map((opd) => {
       const semua = penggunaList.filter((p) => p.opdId === opd.id);
       const cocokOpd = `${opd.nama} ${opd.singkatan}`.toLowerCase().includes(kata);
-      const tampil = cocokOpd ? semua : semua.filter((p) => p.nama.toLowerCase().includes(kata));
+      const hasilCari = cocokOpd ? semua : semua.filter((p) => p.nama.toLowerCase().includes(kata));
+      const tampil =
+        filterStatus === "semua"
+          ? hasilCari
+          : hasilCari.filter((p) =>
+              filterStatus === "lengkap" ? sudahLengkap(p.id) : !sudahLengkap(p.id),
+            );
       return { opd, semua, tampil, cocokOpd };
     })
-    .filter((k) => k.tampil.length > 0 || (k.cocokOpd && k.semua.length === 0));
+    .filter(
+      (k) =>
+        k.tampil.length > 0 || (filterStatus === "semua" && k.cocokOpd && k.semua.length === 0),
+    );
 
   const hasilDetail = detail ? hasilDari(detail.penggunaId, detail.jenis) : undefined;
   const soalDetail = detail ? dataDari(detail.jenis).soal : [];
@@ -357,6 +377,55 @@ export default function TabRekap({
         </div>
       </div>
 
+      {/* filter rekap hasil */}
+      <div className="mt-4 flex flex-wrap items-end gap-3">
+        <div className="space-y-1.5">
+          <label htmlFor="filter-opd-quiz" className="text-xs font-medium text-ink-muted">
+            OPD
+          </label>
+          <select
+            id="filter-opd-quiz"
+            value={filterOpd}
+            onChange={(e) => setFilterOpd(e.target.value)}
+            className={`${kolomInput} sm:w-72`}
+          >
+            <option value="">Semua OPD</option>
+            {opdList.map((o) => (
+              <option key={o.id} value={o.id}>
+                {o.nama}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="space-y-1.5">
+          <label htmlFor="filter-status-quiz" className="text-xs font-medium text-ink-muted">
+            Status pengerjaan
+          </label>
+          <select
+            id="filter-status-quiz"
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value as FilterStatus)}
+            className={`${kolomInput} sm:w-52`}
+          >
+            <option value="semua">Semua</option>
+            <option value="lengkap">Sudah lengkap</option>
+            <option value="belum">Belum lengkap</option>
+          </select>
+        </div>
+        {filterAktif && (
+          <button
+            type="button"
+            onClick={() => {
+              setFilterOpd("");
+              setFilterStatus("semua");
+            }}
+            className={tombolSekunder}
+          >
+            Reset filter
+          </button>
+        )}
+      </div>
+
       {pilihan.length > 0 && (
         <div
           role="region"
@@ -400,7 +469,7 @@ export default function TabRekap({
                 </th>
               </tr>
             </thead>
-                        <tbody className="divide-y divide-line">
+            <tbody className="divide-y divide-line">
               {kelompok.map(({ opd, tampil }) => (
                 <Fragment key={opd.id}>
                   <tr className="bg-surface-muted/60">
@@ -440,7 +509,8 @@ export default function TabRekap({
       <p className="mt-3 text-xs text-ink-muted">
         Klik nilai untuk melihat jawaban pegawai. Izin kerjakan ulang menghapus hasil lama pegawai itu; setelah batas
         akhir pertama lewat, hanya pegawai yang diizinkan yang bisa mengerjakan lagi. Pegawai yang mengerjakan di
-        luar web bisa diberi nilai lewat tombol Input nilai.
+        luar web bisa diberi nilai lewat tombol Input nilai. Status lengkap berarti semua quiz yang dipakai pada
+        kegiatan ini sudah punya nilai.
       </p>
 
       <Dialog buka={!!hasilDetail} onTutup={() => setDetail(null)} judul="Detail pengerjaan" lebar={LEBAR_DIALOG}>

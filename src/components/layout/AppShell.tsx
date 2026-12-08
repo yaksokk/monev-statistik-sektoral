@@ -49,10 +49,11 @@ export function AppShell({ peran, namaPengguna, namaOpd, children }: AppShellPro
         </div>
       )}
 
-      <Topbar
+        <Topbar
         nama={namaPengguna}
         peranLabel={namaOpd ?? LABEL_PERAN[peran]}
         onBukaMenu={() => setMenuTerbuka(true)}
+        hrefProfil={peran === "operator" ? "/opd/profil" : undefined}
         hrefGantiSandi={peran === "operator" ? "/opd/ganti-kata-sandi" : undefined}
       />
 

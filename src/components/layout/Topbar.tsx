@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ChevronDown, KeyRound, LogOut, Menu } from "lucide-react";
+import { ChevronDown, KeyRound, LogOut, Menu, UserRound } from "lucide-react";
 import { keluar } from "@/app/(auth)/login/actions";
 
 interface TopbarProps {
@@ -11,9 +11,11 @@ interface TopbarProps {
   onBukaMenu: () => void;
   /** Bila diisi, popup profil menampilkan tautan Ganti Kata Sandi. */
   hrefGantiSandi?: string;
+  hrefProfil?: string;
+  
 }
 
-export function Topbar({ nama, peranLabel, onBukaMenu, hrefGantiSandi }: TopbarProps) {
+export function Topbar({ nama, peranLabel, onBukaMenu, hrefGantiSandi, hrefProfil }: TopbarProps) {
   const [terbuka, setTerbuka] = useState(false);
   const wadah = useRef<HTMLDivElement>(null);
 
@@ -82,6 +84,17 @@ export function Topbar({ nama, peranLabel, onBukaMenu, hrefGantiSandi }: TopbarP
             </div>
 
             <div className="p-1.5">
+              {hrefProfil && (
+                <Link
+                  href={hrefProfil}
+                  role="menuitem"
+                  onClick={() => setTerbuka(false)}
+                  className="flex items-center gap-3 rounded-md px-3 py-2 text-sm text-ink transition-colors hover:bg-surface-muted"
+                >
+                  <UserRound className="size-4 text-ink-muted" aria-hidden="true" />
+                  Edit profil
+                </Link>
+              )}
               {hrefGantiSandi && (
                 <Link
                   href={hrefGantiSandi}

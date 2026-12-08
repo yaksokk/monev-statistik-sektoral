@@ -170,6 +170,12 @@ export default function TabRekap({
         k.tampil.length > 0 || (filterStatus === "semua" && k.cocokOpd && k.semua.length === 0),
     );
 
+  // Bila filter aktif: satu daftar pegawai tanpa judul OPD, urutan nilai berlaku untuk semua pegawai
+  const pegawaiFilter = kelompok.flatMap((k) => k.tampil);
+  if (urut !== "default") {
+    pegawaiFilter.sort((a, b) => nilaiUrut(b.id) - nilaiUrut(a.id) || a.nama.localeCompare(b.nama));
+  }
+
   const hasilDetail = detail ? hasilDari(detail.penggunaId, detail.jenis) : undefined;
   const soalDetail = detail ? dataDari(detail.jenis).soal : [];
   const barisDetail = hasilDetail
@@ -376,6 +382,20 @@ export default function TabRekap({
     );
   }
 
+  function barisPegawai(p: Pengguna) {
+    return (
+      <tr key={p.id}>
+        <td className="px-3 py-3 font-medium text-ink">{p.nama}</td>
+        {JENIS_QUIZ.map((j) => (
+          <td key={j} className="px-3 py-3">
+            {sel(p.id, j)}
+          </td>
+        ))}
+        <td className="tabular px-3 py-3 text-ink">{teksNGain(p.id)}</td>
+      </tr>
+    );
+  }
+
   return (
     <section aria-labelledby="judul-rekap-quiz" className={kartu}>
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -488,7 +508,7 @@ export default function TabRekap({
         </div>
       )}
 
-      {kelompok.length === 0 ? (
+      {(filterAktif ? pegawaiFilter.length === 0 : kelompok.length === 0) ? (
         <p className="py-8 text-center text-sm text-ink-muted">Tidak ada OPD atau pegawai yang cocok.</p>
       ) : (
         <div className="mt-4 overflow-x-auto">
@@ -513,7 +533,9 @@ export default function TabRekap({
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
-              {kelompok.map(({ opd, tampil }) => (
+              {filterAktif
+                ? pegawaiFilter.map(barisPegawai)
+                : kelompok.map(({ opd, tampil }) => (
                 <Fragment key={opd.id}>
                   <tr className="bg-surface-muted/60">
                     <th
@@ -531,17 +553,7 @@ export default function TabRekap({
                       </td>
                     </tr>
                   ) : (
-                    tampil.map((p) => (
-                      <tr key={p.id}>
-                        <td className="px-3 py-3 font-medium text-ink">{p.nama}</td>
-                        {JENIS_QUIZ.map((j) => (
-                          <td key={j} className="px-3 py-3">
-                            {sel(p.id, j)}
-                          </td>
-                        ))}
-                        <td className="tabular px-3 py-3 text-ink">{teksNGain(p.id)}</td>
-                      </tr>
-                    ))
+                    tampil.map(barisPegawai)
                   )}
                 </Fragment>
               ))}

@@ -42,7 +42,8 @@ export type TargetIzin = { penggunaId: string; jenis: JenisQuiz };
 export type TargetNilai = TargetIzin;
 
 type FilterStatus = "semua" | "lengkap" | "belum";
-type Urutan = "default" | "ngain" | JenisQuiz;
+type Arah = "tinggi" | "rendah" | "belum";
+type Urutan = "default" | `${Arah}:${"ngain" | JenisQuiz}`;
 
 const kunciSel = (t: TargetIzin) => `${t.penggunaId}:${t.jenis}`;
 
@@ -133,16 +134,34 @@ export default function TabRekap({
   const kata = cari.trim().toLowerCase();
   const filterAktif = filterOpd !== "" || filterStatus !== "semua" || urut !== "default";
 
-  // Nilai acuan pengurutan; yang belum punya nilai dianggap paling rendah (turun ke bawah)
-  function nilaiUrut(penggunaId: string): number {
-    if (urut === "default") return 0;
-    if (urut === "ngain") {
-      const n = nGainTersedia(kegiatan)
+  // Nilai acuan pengurutan; null = pegawai belum punya nilai untuk acuan itu
+  function nilaiAcuan(penggunaId: string): number | null {
+    const acuan = urut.split(":")[1];
+    if (acuan === "ngain") {
+      return nGainTersedia(kegiatan)
         ? hitungNGain(nilaiPegawai(penggunaId, "pretest"), nilaiPegawai(penggunaId, "posttest"))
         : null;
-      return n === null ? -Infinity : n;
     }
-    return nilaiPegawai(penggunaId, urut) ?? -Infinity;
+    return nilaiPegawai(penggunaId, acuan as JenisQuiz);
+  }
+
+  // tinggi/rendah: yang belum punya nilai selalu di bawah. belum: yang belum punya nilai di atas.
+  // Nilai yang sama diurutkan menurut nama
+  function bandingkan(a: Pengguna, b: Pengguna): number {
+    const arah = urut.split(":")[0] as Arah;
+    const na = nilaiAcuan(a.id);
+    const nb = nilaiAcuan(b.id);
+    const menurutNama = a.nama.localeCompare(b.nama);
+    if (arah === "belum") {
+      if ((na === null) !== (nb === null)) return na === null ? -1 : 1;
+      return menurutNama;
+    }
+    if (na === null || nb === null) {
+      if (na === nb) return menurutNama;
+      return na === null ? 1 : -1;
+    }
+    if (na === nb) return menurutNama;
+    return arah === "rendah" ? na - nb : nb - na;
   }
 
   const kelompok = opdList
@@ -160,9 +179,7 @@ export default function TabRekap({
       const diurut =
         urut === "default"
           ? tampil
-          : [...tampil].sort(
-              (a, b) => nilaiUrut(b.id) - nilaiUrut(a.id) || a.nama.localeCompare(b.nama),
-            );
+          : [...tampil].sort(bandingkan);
       return { opd, semua, tampil: diurut, cocokOpd };
     })
     .filter(
@@ -173,7 +190,7 @@ export default function TabRekap({
   // Bila filter aktif: satu daftar pegawai tanpa judul OPD, urutan nilai berlaku untuk semua pegawai
   const pegawaiFilter = kelompok.flatMap((k) => k.tampil);
   if (urut !== "default") {
-    pegawaiFilter.sort((a, b) => nilaiUrut(b.id) - nilaiUrut(a.id) || a.nama.localeCompare(b.nama));
+    pegawaiFilter.sort(bandingkan);
   }
 
   const hasilDetail = detail ? hasilDari(detail.penggunaId, detail.jenis) : undefined;
@@ -461,17 +478,24 @@ export default function TabRekap({
             id="urut-quiz"
             value={urut}
             onChange={(e) => setUrut(e.target.value as Urutan)}
-            className={`${kolomInput} sm:w-60`}
+            className={`${kolomInput} sm:w-72`}
           >
             <option value="default">Nama pegawai (A-Z)</option>
             {dataJenis
               .filter((d) => d.aktif)
               .map((d) => (
-                <option key={d.jenis} value={d.jenis}>
-                  Nilai {LABEL_QUIZ[d.jenis]} tertinggi
-                </option>
+                <Fragment key={d.jenis}>
+                  <option value={`tinggi:${d.jenis}`}>Nilai {LABEL_QUIZ[d.jenis]} tertinggi</option>
+                  <option value={`rendah:${d.jenis}`}>Nilai {LABEL_QUIZ[d.jenis]} terendah</option>
+                  <option value={`belum:${d.jenis}`}>Belum mengerjakan {LABEL_QUIZ[d.jenis]} dulu</option>
+                </Fragment>
               ))}
-            {nGainBerlaku && <option value="ngain">N-Gain tertinggi</option>}
+            {nGainBerlaku && (
+              <>
+                <option value="tinggi:ngain">N-Gain tertinggi</option>
+                <option value="rendah:ngain">N-Gain terendah</option>
+              </>
+            )}
           </select>
         </div>
         {filterAktif && (

@@ -5,7 +5,7 @@ import "./globals.css";
 const geist = Geist({ subsets: ["latin"], variable: "--font-sans" });
 
 export const metadata: Metadata = {
-  title: "Monev Statistik Sektoral",
+  title: "MITRA SUKSES - MITRA DATA",
   description: "Monitoring dan evaluasi Statistik Sektoral OPD",
 };
 

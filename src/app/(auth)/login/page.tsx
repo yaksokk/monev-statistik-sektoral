@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LoginForm } from "./LoginForm";
 import Image from "next/image";
 
-export const metadata: Metadata = { title: "Masuk | Monev Statistik Sektoral" };
+export const metadata: Metadata = { title: "Masuk | MITRA SUKSES - MITRA DATA" };
 
 export default function HalamanLogin() {
   return (
@@ -28,12 +28,12 @@ export default function HalamanLogin() {
         </div>
         <div>
           <h1 className="text-3xl font-semibold leading-tight">
-            Monitoring dan Evaluasi
+            MITRA SUKSES
             <br />
-            Statistik Sektoral
+            MITRA DATA
           </h1>
           <p className="mt-4 max-w-sm text-white/70">
-            Pantau kelengkapan dokumen dan nilai ujian setiap OPD dalam satu tempat.
+            Monitoring dan evaluasi Statistik Sektoral: pantau kelengkapan dokumen dan nilai ujian setiap OPD dalam satu tempat.
           </p>
         </div>
       </section>

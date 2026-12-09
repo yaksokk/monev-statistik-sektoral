@@ -24,7 +24,7 @@ export function Sidebar({ peran, onNavigate }: { peran: Peran; onNavigate?: () =
             priority
           />
           <div className="min-w-0">
-            <p className="text-base font-semibold text-white text-[13px]">Monev Statistik Sektoral</p>
+            <p className="text-base font-semibold text-white text-[13px]">MITRA SUKSES - MITRA DATA</p>
             <p className="mt-0.5 text-sm text-navy-300 text-[11px]">Badan Pusat Statistik</p>
             <p className="mt-0.5 text-sm text-navy-300 text-[11px]">Kabupaten Minahasa Tenggara</p>
           </div>

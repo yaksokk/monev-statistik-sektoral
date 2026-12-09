@@ -18,6 +18,9 @@ export default function HalamanLogin() {
             priority
           />
           <div>
+          <h1 className="text-2xl font-semibold leading-tight">
+            MITRA DATA
+          </h1>
             <p className="text-sm font-medium tracking-wide text-white/70">
               Badan Pusat Statistik
             </p>
@@ -26,15 +29,22 @@ export default function HalamanLogin() {
             </p>
           </div>
         </div>
-        <div>
-          <h1 className="text-3xl font-semibold leading-tight">
-            MITRA SUKSES
-            <br />
-            MITRA DATA
-          </h1>
-          <p className="mt-4 max-w-sm text-white/70">
-            Monitoring dan evaluasi Statistik Sektoral: pantau kelengkapan dokumen dan nilai ujian setiap OPD dalam satu tempat.
-          </p>
+        <div className="flex items-center gap-3">
+          <Image
+            src="/logo_mitra_sukse.png"
+            alt="Logo MITRA SUKSES"
+            width={1448}
+            height={1086}
+            className="h-18 w-auto"
+          />
+          <div>
+            <h1 className="text-3xl font-semibold leading-tight">MITRA SUKSES</h1>
+            <p className="mt-2 max-w-sm text-white/70">
+              Minahasa Tenggara
+              <br />
+              Sukses Statistik Sektoral
+            </p>
+          </div>
         </div>
       </section>
 

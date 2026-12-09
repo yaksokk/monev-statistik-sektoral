@@ -24,12 +24,12 @@ export function Sidebar({ peran, onNavigate }: { peran: Peran; onNavigate?: () =
             priority
           />
           <div className="min-w-0">
-            <p className="text-base font-semibold text-white text-[13px]">MITRA SUKSES - MITRA DATA</p>
+            <p className="text-base font-semibold text-white text-[13px]">MITRA DATA</p>
             <p className="mt-0.5 text-sm text-navy-300 text-[11px]">Badan Pusat Statistik</p>
             <p className="mt-0.5 text-sm text-navy-300 text-[11px]">Kabupaten Minahasa Tenggara</p>
           </div>
         </div>
-      <nav aria-label="Menu utama" className="flex-1 space-y-1 overflow-y-auto p-3">
+      <nav aria-label="Menu utama" className="flex-1 overflow-y-auto p-3 ">
         {MENU[peran].map(({ label, href, ikon: Ikon }) => {
           const aktif = pathname === href || pathname.startsWith(`${href}/`);
           return (
@@ -46,6 +46,20 @@ export function Sidebar({ peran, onNavigate }: { peran: Peran; onNavigate?: () =
           );
         })}
       </nav>
+      <div className="flex items-center gap-3 border-t border-navy-700 px-5 py-4">
+        <Image
+          src="/logo_mitra_sukse.png"
+          alt="Logo MITRA SUKSES"
+          width={1448}
+          height={1086}
+          className="h-10 w-auto shrink-0 object-contain"
+        />
+        <div className="min-w-0">
+          <p className="text-[13px] font-semibold text-white">MITRA SUKSES</p>
+          <p className="mt-0.5 text-[11px] text-navy-300">Minahasa Tenggara</p>
+          <p className="mt-0.5 text-[11px] text-navy-300">Sukses Statistik Sektoral</p>
+        </div>
+      </div>
     </div>
   );
 }

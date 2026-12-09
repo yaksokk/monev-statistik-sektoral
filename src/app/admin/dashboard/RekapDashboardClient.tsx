@@ -249,9 +249,10 @@ interface Props {
   kegiatan: Kegiatan;
   ringkasan: RingkasanKegiatan;
   baris: BarisRekapOpd[];
+  monev?: ReactNode; 
 }
 
-export default function RekapDashboardClient({ kegiatan, ringkasan, baris }: Props) {
+export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev }: Props) {
   const [urut, setUrut] = useState<Urutan | null>(null);
   const [cari, setCari] = useState("");
   const [idOpd, setIdOpd] = useState<string | null>(null);
@@ -291,7 +292,7 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris }: Pro
           <KartuRingkasan key={id} {...isi} />
         ))}
       </div>
-
+      {monev}
       <section
         aria-labelledby="judul-rekap"
         className="mt-8 overflow-hidden rounded-card border border-line bg-surface shadow-card"

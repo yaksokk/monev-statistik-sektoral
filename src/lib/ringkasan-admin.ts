@@ -2,11 +2,13 @@ import { ambilNilaiQuiz, hitungNGain, nGainTersedia, tentukanKelulusan } from "@
 import { hitungKehadiranPegawai, sesiKegiatan } from "@/lib/presensi";
 import { quizAktif, soalQuiz } from "@/lib/quiz";
 import type {
+  AspekMonev,
   Dokumen,
   HasilQuiz,
   ItemDokumen,
   JenisQuiz,
   Kegiatan,
+  Milestone,
   NilaiManualQuiz,
   Opd,
   PengaturanQuiz,
@@ -214,5 +216,31 @@ export function susunRingkasan(kegiatan: Kegiatan, baris: BarisPegawai[]): Ringk
       rataKelengkapan: bagi(baris.reduce((s, b) => s + b.dokumen.kelengkapan, 0)),
       totalDokumen: baris.reduce((s, b) => s + b.dokumen.total, 0),
     },
+  };
+}
+
+// Progres link dokumen Monev: satu link untuk satu indikator atau satu output
+export interface ProgresButir {
+  berlink: number;
+  total: number;
+  persen: number; // 0-100, dibulatkan
+}
+
+export interface ProgresMonev {
+  indikator: ProgresButir;
+  output: ProgresButir;
+}
+
+// Link kosong atau hanya spasi dianggap belum ada
+function hitungButir(butir: { linkDokumen?: string | null }[]): ProgresButir {
+  const total = butir.length;
+  const berlink = butir.filter((b) => (b.linkDokumen ?? "").trim() !== "").length;
+  return { berlink, total, persen: total === 0 ? 0 : Math.round((berlink / total) * 100) };
+}
+
+export function hitungProgresMonev(aspek: AspekMonev[], milestone: Milestone[]): ProgresMonev {
+  return {
+    indikator: hitungButir(aspek.flatMap((a) => a.indikator)),
+    output: hitungButir(milestone.flatMap((m) => m.output)),
   };
 }

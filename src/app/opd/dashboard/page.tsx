@@ -146,7 +146,7 @@ export default async function DashboardOpdPage() {
           ikon={TrendingUp}
           warna="netral"
           label="N-Gain Score"
-          nilai={!nGainBerlaku ? "–" : nGain === null ? "0,00" : formatNGain(nGain)}
+          nilai={!nGainBerlaku || nGain === null ? "–" : formatNGain(nGain)}
           keterangan={
             !nGainBerlaku ? "Tidak dihitung" : nGain === null ? "Belum Diukur" : "Peningkatan Pemahaman"
           }

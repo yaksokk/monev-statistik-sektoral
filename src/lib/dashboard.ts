@@ -17,9 +17,11 @@ export function ambilNilaiQuiz(
   return nilaiManual.find((x) => x.quizId === quizId)?.nilai ?? null;
 }
 
-// N-Gain = (post - pre) / (100 - pre). Pre 100 tidak bisa dihitung
+// N-Gain = (post - pre) / (100 - pre).
+// null = belum mengerjakan (tampil "-"). Pre 100 dihitung 0 (tidak ada ruang untuk naik).
 export function hitungNGain(pre: number | null, post: number | null) {
-  if (pre === null || post === null || pre >= 100) return null;
+  if (pre === null || post === null) return null;
+  if (pre >= 100) return 0;
   return (post - pre) / (100 - pre);
 }
 

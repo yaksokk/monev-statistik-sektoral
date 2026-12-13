@@ -11,14 +11,23 @@ export interface Opd {
   id: string;
   nama: string;
   singkatan: string;
+  uji?: boolean;
 }
 
+export type Jabatan = "pic" | "agen";
+
+export const JABATAN_LABEL: Record<Jabatan, string> = {
+  pic: "PIC",
+  agen: "Agen",
+};
 export interface Pengguna {
   id: string;
   nama: string;
   email: string;
   peran: Peran;
   opdId?: string; // hanya untuk peran "operator"
+  jabatan?: Jabatan; // hanya operator; kosong untuk akun uji
+  uji?: boolean; // akun uji, tidak ikut hitungan dashboard admin
   linkSertifikat?: string;
   wajibGantiSandi?: boolean; // true = sandi awal dari admin belum diganti
 }

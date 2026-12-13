@@ -106,7 +106,8 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
   const hasilKegiatan = data.hasilList.filter((h) => h.kegiatanId === kegiatan.id);
   const manualKegiatan = data.nilaiManualList.filter((n) => n.kegiatanId === kegiatan.id);
   const tampilNGain = nGainTersedia(kegiatan);
-  const opdPerId = new Map(data.opdList.map((o) => [o.id, o]));
+    // OPD uji tidak masuk peta, jadi pegawainya ikut tersaring
+  const opdPerId = new Map(data.opdList.filter((o) => !o.uji).map((o) => [o.id, o]));
 
   // dokumen dikelompokkan per pegawai sekali saja
   const totalItem = data.itemList.filter((i) => i.kegiatanId === kegiatan.id).length;
@@ -118,8 +119,16 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
     dokumenPerPegawai.set(d.penggunaId, daftar);
   }
 
+    // akun uji dan PIC tidak dihitung di dashboard admin
   return data.penggunaList
-    .filter((p) => p.peran === "operator" && p.opdId && opdPerId.has(p.opdId))
+    .filter(
+      (p) =>
+        p.peran === "operator" &&
+        !p.uji &&
+        p.jabatan !== "pic" &&
+        p.opdId &&
+        opdPerId.has(p.opdId),
+    )
     .map((pegawai) => {
       const opd = opdPerId.get(pegawai.opdId!)!;
       const hasilPegawai = hasilKegiatan.filter((h) => h.penggunaId === pegawai.id);

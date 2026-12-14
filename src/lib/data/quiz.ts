@@ -5,6 +5,7 @@ import type {
   DataQuizPegawai,
   HasilQuiz,
   IzinKerjaUlang,
+  Jabatan,
   JenisLogQuiz,
   JenisQuiz,
   Kegiatan,
@@ -350,8 +351,12 @@ export async function ambilDataQuizAdmin(kegiatanId: string): Promise<DataQuizAd
     nilaiManualRes,
     logRes,
   ] = await Promise.all([
-    supabase.from("opd").select("id, nama, singkatan").order("nama"),
-    supabase.from("profil").select("id, nama, email, opd_id").eq("peran", "operator").order("nama"),
+    supabase.from("opd").select("id, nama, singkatan, uji").order("nama"),
+    supabase
+      .from("profil")
+      .select("id, nama, email, opd_id, uji, jabatan")
+      .eq("peran", "operator")
+      .order("nama"),
     supabase
       .from("soal_quiz")
       .select("id, kegiatan_id, quiz, urutan, pertanyaan, opsi, aktif, kunci_soal(kunci, pembahasan)")
@@ -386,18 +391,29 @@ export async function ambilDataQuizAdmin(kegiatanId: string): Promise<DataQuizAd
   if (logRes.error) throw new Error(`Gagal membaca log quiz: ${logRes.error.message}`);
 
   const penggunaList: Pengguna[] = (
-    pegawaiRes.data as { id: string; nama: string; email: string; opd_id: string | null }[]
+    pegawaiRes.data as {
+      id: string;
+      nama: string;
+      email: string;
+      opd_id: string | null;
+      uji: boolean;
+      jabatan: Jabatan | null;
+    }[]
   ).map((p) => ({
     id: p.id,
     nama: p.nama,
     email: p.email,
     peran: "operator",
     opdId: p.opd_id ?? undefined,
+    jabatan: p.jabatan ?? undefined,
+    uji: p.uji,
   }));
   const opdPegawai = new Map(penggunaList.map((p) => [p.id, p.opdId ?? ""]));
 
   return {
-    opdList: opdRes.data as Opd[],
+    opdList: (opdRes.data as { id: string; nama: string; singkatan: string; uji: boolean }[]).map(
+    (o) => ({ id: o.id, nama: o.nama, singkatan: o.singkatan, uji: o.uji }),
+    ),
     penggunaList,
     soalList: (soalRes.data as BarisSoalLengkap[])
       .map(petakanSoalLengkap)

@@ -18,7 +18,7 @@ type BarisPegawai = {
 
 // snake_case database -> camelCase types.ts
 export function petakanOpd(b: BarisOpd): Opd {
-  return { id: b.id, nama: b.nama, singkatan: b.singkatan };
+  return { id: b.id, nama: b.nama, singkatan: b.singkatan, uji: b.uji ?? false };
 }
 
 export function petakanPegawai(b: BarisPegawai): Pengguna {

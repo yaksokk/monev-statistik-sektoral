@@ -20,7 +20,6 @@ import type {
 } from "@/lib/types";
 
 // Evaluasi Pendalaman tidak dipakai (keputusan pimpinan), jadi tidak masuk dashboard
-// Evaluasi Pendalaman tidak dipakai (keputusan pimpinan), jadi tidak masuk dashboard
 type JenisDashboard = Extract<JenisQuiz, "pretest" | "posttest">;
 // Semua data dibaca server di page.tsx dan dikirim ke sini, supaya fungsi di bawah murni
 export interface DataDashboardAdmin {
@@ -36,6 +35,13 @@ export interface DataDashboardAdmin {
   dokumenList: Dokumen[]; // dokumen semua pegawai pada kegiatan terpilih
 }
 
+// Status satu item dokumen milik satu pegawai
+export interface DokumenItemPegawai {
+  id: string;
+  nama: string;
+  disetujui: boolean; // "sudah" = berstatus disetujui
+}
+
 // Satu baris per pegawai
 export interface BarisPegawai {
   pegawai: Pengguna;
@@ -44,10 +50,23 @@ export interface BarisPegawai {
   preTest: number | null; // null = belum mengerjakan atau quiz dimatikan
   postTest: number | null;
   nGain: number | null;
-  dokumen: { status: Record<StatusDokumen, number>; total: number; kelengkapan: number };
+  dokumen: {
+    status: Record<StatusDokumen, number>;
+    total: number;
+    kelengkapan: number;
+    perItem: DokumenItemPegawai[]; // satu entri per item dokumen kegiatan
+  };
   // preTest/postTest null = quiz dimatikan, syarat gugur (sama seperti PanelKelulusan sisi OPD)
   syarat: { kehadiran: boolean; preTest: boolean | null; postTest: boolean | null };
   lulus: boolean;
+}
+
+// Satu item dokumen di tingkat OPD: berapa pegawai yang sudah disetujui
+export interface DokumenItemOpd {
+  id: string;
+  nama: string;
+  disetujui: number;
+  total: number; // jumlah pegawai OPD
 }
 
 // Satu baris per OPD (hanya OPD yang punya pegawai). Nilai = rata-rata pegawai,
@@ -59,6 +78,7 @@ export interface BarisRekapOpd {
   preTest: number | null; // null = Pre-Test dimatikan
   postTest: number | null;
   nGain: number | null; // null = N-Gain tidak tersedia
+  dokumenItem: DokumenItemOpd[];
 }
 
 // rata = null bila tidak ada pegawai; jumlah = pegawai yang punya nilai
@@ -106,11 +126,12 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
   const hasilKegiatan = data.hasilList.filter((h) => h.kegiatanId === kegiatan.id);
   const manualKegiatan = data.nilaiManualList.filter((n) => n.kegiatanId === kegiatan.id);
   const tampilNGain = nGainTersedia(kegiatan);
-    // OPD uji tidak masuk peta, jadi pegawainya ikut tersaring
+  // OPD uji tidak masuk peta, jadi pegawainya ikut tersaring
   const opdPerId = new Map(data.opdList.filter((o) => !o.uji).map((o) => [o.id, o]));
 
   // dokumen dikelompokkan per pegawai sekali saja
-  const totalItem = data.itemList.filter((i) => i.kegiatanId === kegiatan.id).length;
+  const itemKegiatan = data.itemList.filter((i) => i.kegiatanId === kegiatan.id);
+  const totalItem = itemKegiatan.length;
   const dokumenPerPegawai = new Map<string, Dokumen[]>();
   for (const d of data.dokumenList) {
     if (d.kegiatanId !== kegiatan.id || !d.penggunaId) continue;
@@ -119,7 +140,7 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
     dokumenPerPegawai.set(d.penggunaId, daftar);
   }
 
-    // akun uji dan PIC tidak dihitung di dashboard admin
+  // akun uji dan PIC tidak dihitung di dashboard admin
   return data.penggunaList
     .filter(
       (p) =>
@@ -154,9 +175,18 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
         nilaiPost: postTest,
       });
 
+      const daftarDokumen = dokumenPerPegawai.get(pegawai.id) ?? [];
       const status: Record<StatusDokumen, number> = { belum: 0, disetujui: 0 };
-      for (const d of dokumenPerPegawai.get(pegawai.id) ?? []) status[d.status] += 1;
+      for (const d of daftarDokumen) status[d.status] += 1;
       const totalDokumen = status.belum + status.disetujui;
+
+      const perItem: DokumenItemPegawai[] = itemKegiatan.map((item) => ({
+        id: item.id, // ASUMSI: field id
+        nama: item.nama, // ASUMSI: field nama
+        disetujui: daftarDokumen.some(
+          (d) => d.itemId === item.id && d.status === "disetujui", // ASUMSI: field itemId
+        ),
+      }));
 
       return {
         pegawai,
@@ -169,6 +199,7 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
           status,
           total: totalDokumen,
           kelengkapan: totalItem === 0 ? 0 : Math.round((status.disetujui / totalItem) * 100),
+          perItem,
         },
         syarat: { kehadiran: s.presensi, preTest: s.preTest, postTest: s.postTest },
         lulus,
@@ -197,6 +228,13 @@ export function susunRekapOpd(
         preTest: aktifPre ? rataDenganNol(milik.map((b) => b.preTest)) : null,
         postTest: aktifPost ? rataDenganNol(milik.map((b) => b.postTest)) : null,
         nGain: tampilNGain ? rataDenganNol(milik.map((b) => b.nGain)) : null,
+        // semua pegawai punya daftar item yang sama, jadi ambil dari pegawai pertama
+        dokumenItem: milik[0].dokumen.perItem.map((item, i) => ({
+          id: item.id,
+          nama: item.nama,
+          disetujui: milik.filter((b) => b.dokumen.perItem[i].disetujui).length,
+          total: milik.length,
+        })),
       },
     ];
   });

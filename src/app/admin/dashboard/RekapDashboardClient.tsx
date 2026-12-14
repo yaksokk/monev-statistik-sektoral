@@ -8,6 +8,8 @@ import { formatNilai } from "@/lib/quiz";
 import type {
   BarisPegawai,
   BarisRekapOpd,
+  DokumenItemOpd,
+  DokumenItemPegawai,
   RingkasanKegiatan,
 } from "@/lib/ringkasan-admin";
 import type { Kegiatan } from "@/lib/types";
@@ -33,6 +35,7 @@ interface Urutan {
 
 const NADA = {
   hijau: "bg-status-disetujui-bg text-status-disetujui-fg",
+  kuning: "bg-status-menunggu-bg text-status-menunggu-fg",
   merah: "bg-status-revisi-bg text-status-revisi-fg",
 };
 
@@ -46,14 +49,25 @@ function Lencana({ nada, children }: { nada: keyof typeof NADA; children: ReactN
   );
 }
 
+// Sudah = semua pegawai OPD disetujui; selain itu tampil "jumlah/total"
+function SelDokumen({ disetujui, total }: { disetujui: number; total: number }) {
+  if (total > 0 && disetujui === total) return <Lencana nada="hijau">Sudah</Lencana>;
+  return (
+    <Lencana nada={disetujui === 0 ? "merah" : "kuning"}>
+      {disetujui}/{total}
+    </Lencana>
+  );
+}
+
 const nilaiAtauBelum = (n: number | null) =>
   n === null ? <span className="text-ink-muted">Belum</span> : formatNilai(n);
 
 const tombolSekunder =
   "inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
-// Kolom tabel OPD: hanya jumlah pegawai dan nilai rata-rata (belum mengerjakan dihitung 0)
-function susunKolomOpd(r: RingkasanKegiatan): Kolom<BarisRekapOpd>[] {
+// Kolom tabel OPD: jumlah pegawai, status tiap dokumen, dan nilai rata-rata
+// (belum mengerjakan dihitung 0)
+function susunKolomOpd(r: RingkasanKegiatan, dokumen: DokumenItemOpd[]): Kolom<BarisRekapOpd>[] {
   const kolom: Kolom<BarisRekapOpd>[] = [
     {
       id: "pegawai",
@@ -62,6 +76,24 @@ function susunKolomOpd(r: RingkasanKegiatan): Kolom<BarisRekapOpd>[] {
       sel: (b) => b.pegawai.length,
     },
   ];
+
+  // satu kolom per item dokumen; urutan naik = yang belum upload di atas
+  for (const d of dokumen) {
+    const cari = (b: BarisRekapOpd) => b.dokumenItem.find((x) => x.id === d.id);
+    kolom.push({
+      id: `dok-${d.id}`,
+      judul: d.nama,
+      urut: (b) => {
+        const x = cari(b);
+        return x && x.total > 0 ? x.disetujui / x.total : null;
+      },
+      sel: (b) => {
+        const x = cari(b);
+        return x ? <SelDokumen disetujui={x.disetujui} total={x.total} /> : "-";
+      },
+    });
+  }
+
   if (r.aktif.pretest) {
     kolom.push({
       id: "pre",
@@ -91,7 +123,10 @@ function susunKolomOpd(r: RingkasanKegiatan): Kolom<BarisRekapOpd>[] {
 
 // Kolom popup per pegawai. Kelompok Pre-Test, Post-Test, dan N-Gain hanya ada bila quiz-nya aktif.
 // Nilai akhir sengaja tidak ada (rumusnya masih sementara).
-function susunGrupPegawai(r: RingkasanKegiatan): Grup<BarisPegawai>[] {
+function susunGrupPegawai(
+  r: RingkasanKegiatan,
+  item: DokumenItemPegawai[],
+): Grup<BarisPegawai>[] {
   const grup: Grup<BarisPegawai>[] = [
     {
       id: "kehadiran",
@@ -144,18 +179,16 @@ function susunGrupPegawai(r: RingkasanKegiatan): Grup<BarisPegawai>[] {
     id: "dokumen",
     judul: "Dokumen",
     kolom: [
-      {
-        id: "disetujui",
-        judul: "Disetujui",
-        urut: (b) => b.dokumen.status.disetujui,
-        sel: (b) => b.dokumen.status.disetujui,
-      },
-      {
-        id: "belum",
-        judul: "Belum",
-        urut: (b) => b.dokumen.status.belum,
-        sel: (b) => b.dokumen.status.belum,
-      },
+      ...item.map<Kolom<BarisPegawai>>((it, i) => ({
+        id: `dok-${it.id}`,
+        judul: it.nama,
+        urut: (b) => (b.dokumen.perItem[i].disetujui ? 1 : 0),
+        sel: (b) => (
+          <Lencana nada={b.dokumen.perItem[i].disetujui ? "hijau" : "merah"}>
+            {b.dokumen.perItem[i].disetujui ? "Sudah" : "Belum"}
+          </Lencana>
+        ),
+      })),
       {
         id: "kelengkapan",
         judul: "Kelengkapan",
@@ -185,7 +218,10 @@ function susunGrupPegawai(r: RingkasanKegiatan): Grup<BarisPegawai>[] {
 
 // Isi popup: rekap semua pegawai satu OPD
 function TabelPegawai({ baris, ringkasan }: { baris: BarisPegawai[]; ringkasan: RingkasanKegiatan }) {
-  const grup = useMemo(() => susunGrupPegawai(ringkasan), [ringkasan]);
+  const grup = useMemo(
+    () => susunGrupPegawai(ringkasan, baris[0]?.dokumen.perItem ?? []),
+    [ringkasan, baris],
+  );
 
   return (
     <div className="overflow-x-auto rounded-card border border-line">
@@ -249,7 +285,7 @@ interface Props {
   kegiatan: Kegiatan;
   ringkasan: RingkasanKegiatan;
   baris: BarisRekapOpd[];
-  monev?: ReactNode; 
+  monev?: ReactNode;
 }
 
 export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev }: Props) {
@@ -258,7 +294,10 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
   const [idOpd, setIdOpd] = useState<string | null>(null);
 
   const kartu = susunKartu(kegiatan, ringkasan);
-  const kolom = useMemo(() => susunKolomOpd(ringkasan), [ringkasan]);
+  const kolom = useMemo(
+    () => susunKolomOpd(ringkasan, baris[0]?.dokumenItem ?? []),
+    [ringkasan, baris],
+  );
   const opdTerpilih = idOpd ? baris.find((b) => b.opd.id === idOpd) : undefined;
 
   const tampil = useMemo(() => {
@@ -304,7 +343,8 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
             </h2>
             <p className="tabular text-sm text-ink-muted">
               {tampil.length} dari {baris.length} OPD · nilai adalah rata-rata pegawai, yang belum
-              mengerjakan dihitung 0 · klik nama OPD untuk melihat rekap pegawai
+              mengerjakan dihitung 0 · dokumen "Sudah" bila semua pegawai sudah disetujui · klik nama
+              OPD untuk melihat rekap pegawai
             </p>
           </div>
           <label className="relative block">

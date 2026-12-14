@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, Search } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Search } from "lucide-react";
 import { Dialog } from "@/components/ui/Dialog";
+import { Galat } from "@/components/ui/Galat";
+import { bukaDiTabBaru } from "@/lib/buka-tautan";
 import { formatNGain } from "@/lib/dashboard";
 import { formatNilai } from "@/lib/quiz";
 import type {
@@ -14,6 +16,7 @@ import type {
 } from "@/lib/ringkasan-admin";
 import type { Kegiatan } from "@/lib/types";
 import KartuRingkasan, { susunKartu } from "./KartuRingkasan";
+import { buatLinkDokumenAdmin } from "@/app/admin/opd/actions-dokumen";
 
 interface Kolom<T> {
   id: string;
@@ -49,18 +52,21 @@ function Lencana({ nada, children }: { nada: keyof typeof NADA; children: ReactN
   );
 }
 
-// Sudah = semua pegawai OPD disetujui; selain itu tampil "jumlah/total"
-function SelDokumen({ disetujui, total }: { disetujui: number; total: number }) {
-  if (total > 0 && disetujui === total) return <Lencana nada="hijau">Sudah</Lencana>;
+// Sudah = semua pegawai OPD sudah unggah; selain itu tampil "jumlah/total"
+function SelDokumen({ sudah, total }: { sudah: number; total: number }) {
+  if (total > 0 && sudah === total) return <Lencana nada="hijau">Sudah</Lencana>;
   return (
-    <Lencana nada={disetujui === 0 ? "merah" : "kuning"}>
-      {disetujui}/{total}
+    <Lencana nada={sudah === 0 ? "merah" : "kuning"}>
+      {sudah}/{total}
     </Lencana>
   );
 }
 
 const nilaiAtauBelum = (n: number | null) =>
   n === null ? <span className="text-ink-muted">Belum</span> : formatNilai(n);
+
+const tombolLihat =
+  "inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1 text-xs font-medium text-primary transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 const tombolSekunder =
   "inline-flex items-center gap-2 rounded-lg border border-line bg-surface px-3.5 py-2 text-sm font-medium text-ink transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
@@ -85,11 +91,11 @@ function susunKolomOpd(r: RingkasanKegiatan, dokumen: DokumenItemOpd[]): Kolom<B
       judul: d.nama,
       urut: (b) => {
         const x = cari(b);
-        return x && x.total > 0 ? x.disetujui / x.total : null;
+        return x && x.total > 0 ? x.sudah / x.total : null;
       },
       sel: (b) => {
         const x = cari(b);
-        return x ? <SelDokumen disetujui={x.disetujui} total={x.total} /> : "-";
+        return x ? <SelDokumen sudah={x.sudah} total={x.total} /> : "-";
       },
     });
   }
@@ -126,6 +132,7 @@ function susunKolomOpd(r: RingkasanKegiatan, dokumen: DokumenItemOpd[]): Kolom<B
 function susunGrupPegawai(
   r: RingkasanKegiatan,
   item: DokumenItemPegawai[],
+  onBuka: (dokumenId: string) => void,
 ): Grup<BarisPegawai>[] {
   const grup: Grup<BarisPegawai>[] = [
     {
@@ -182,12 +189,17 @@ function susunGrupPegawai(
       ...item.map<Kolom<BarisPegawai>>((it, i) => ({
         id: `dok-${it.id}`,
         judul: it.nama,
-        urut: (b) => (b.dokumen.perItem[i].disetujui ? 1 : 0),
-        sel: (b) => (
-          <Lencana nada={b.dokumen.perItem[i].disetujui ? "hijau" : "merah"}>
-            {b.dokumen.perItem[i].disetujui ? "Sudah" : "Belum"}
-          </Lencana>
-        ),
+        urut: (b) => (b.dokumen.perItem[i].sudah ? 1 : 0),
+        sel: (b) => {
+          const { dokumenId } = b.dokumen.perItem[i];
+          if (!dokumenId) return <span className="text-ink-muted">Belum</span>;
+          return (
+            <button type="button" onClick={() => onBuka(dokumenId)} className={tombolLihat}>
+              Lihat dokumen
+              <ExternalLink className="size-3.5" aria-hidden />
+            </button>
+          );
+        },
       })),
       {
         id: "kelengkapan",
@@ -217,10 +229,18 @@ function susunGrupPegawai(
 }
 
 // Isi popup: rekap semua pegawai satu OPD
-function TabelPegawai({ baris, ringkasan }: { baris: BarisPegawai[]; ringkasan: RingkasanKegiatan }) {
+function TabelPegawai({
+  baris,
+  ringkasan,
+  onBuka,
+}: {
+  baris: BarisPegawai[];
+  ringkasan: RingkasanKegiatan;
+  onBuka: (dokumenId: string) => void;
+}) {
   const grup = useMemo(
-    () => susunGrupPegawai(ringkasan, baris[0]?.dokumen.perItem ?? []),
-    [ringkasan, baris],
+    () => susunGrupPegawai(ringkasan, baris[0]?.dokumen.perItem ?? [], onBuka),
+    [ringkasan, baris, onBuka],
   );
 
   return (
@@ -292,6 +312,7 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
   const [urut, setUrut] = useState<Urutan | null>(null);
   const [cari, setCari] = useState("");
   const [idOpd, setIdOpd] = useState<string | null>(null);
+  const [galatBuka, setGalatBuka] = useState("");
 
   const kartu = susunKartu(kegiatan, ringkasan);
   const kolom = useMemo(
@@ -319,6 +340,18 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
     });
   }, [baris, cari, urut, kolom]);
 
+  // sama seperti tombol Buka di halaman OPD admin
+  async function bukaDokumen(dokumenId: string) {
+    setGalatBuka("");
+    const g = await bukaDiTabBaru(() => buatLinkDokumenAdmin(dokumenId));
+    if (g) setGalatBuka(g);
+  }
+
+  function tutupPopup() {
+    setIdOpd(null);
+    setGalatBuka("");
+  }
+
   // klik pertama: tertinggi ke terendah, klik berikutnya: bergantian
   function klikJudul(id: string) {
     setUrut((u) => ({ kolom: id, arah: u?.kolom === id && u.arah === "turun" ? "naik" : "turun" }));
@@ -343,7 +376,7 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
             </h2>
             <p className="tabular text-sm text-ink-muted">
               {tampil.length} dari {baris.length} OPD · nilai adalah rata-rata pegawai, yang belum
-              mengerjakan dihitung 0 · dokumen "Sudah" bila semua pegawai sudah disetujui · klik nama
+              mengerjakan dihitung 0 · dokumen "Sudah" bila semua pegawai sudah unggah · klik nama
               OPD untuk melihat rekap pegawai
             </p>
           </div>
@@ -435,7 +468,7 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
 
       <Dialog
         buka={!!opdTerpilih}
-        onTutup={() => setIdOpd(null)}
+        onTutup={tutupPopup}
         judul={`Rekap pegawai ${opdTerpilih?.opd.nama ?? ""}`}
         lebar="w-[min(64rem,calc(100%-2rem))]"
       >
@@ -444,9 +477,10 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
             <p className="tabular text-sm text-ink-muted">
               {opdTerpilih.lulus} dari {opdTerpilih.pegawai.length} pegawai lulus
             </p>
-            <TabelPegawai baris={opdTerpilih.pegawai} ringkasan={ringkasan} />
+            <TabelPegawai baris={opdTerpilih.pegawai} ringkasan={ringkasan} onBuka={bukaDokumen} />
+            <Galat pesan={galatBuka} />
             <div className="flex justify-end pt-2">
-              <button type="button" onClick={() => setIdOpd(null)} className={tombolSekunder}>
+              <button type="button" onClick={tutupPopup} className={tombolSekunder}>
                 Tutup
               </button>
             </div>

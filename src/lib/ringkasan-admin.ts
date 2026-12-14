@@ -39,7 +39,8 @@ export interface DataDashboardAdmin {
 export interface DokumenItemPegawai {
   id: string;
   nama: string;
-  disetujui: boolean; // "sudah" = berstatus disetujui
+  sudah: boolean; // file sudah diunggah
+  dokumenId: string | null; // id baris dokumen untuk tombol lihat, null = belum unggah
 }
 
 // Satu baris per pegawai
@@ -61,11 +62,11 @@ export interface BarisPegawai {
   lulus: boolean;
 }
 
-// Satu item dokumen di tingkat OPD: berapa pegawai yang sudah disetujui
+// Satu item dokumen di tingkat OPD: berapa pegawai yang sudah unggah
 export interface DokumenItemOpd {
   id: string;
   nama: string;
-  disetujui: number;
+  sudah: number;
   total: number; // jumlah pegawai OPD
 }
 
@@ -180,13 +181,11 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
       for (const d of daftarDokumen) status[d.status] += 1;
       const totalDokumen = status.belum + status.disetujui;
 
-      const perItem: DokumenItemPegawai[] = itemKegiatan.map((item) => ({
-        id: item.id, // ASUMSI: field id
-        nama: item.nama, // ASUMSI: field nama
-        disetujui: daftarDokumen.some(
-          (d) => d.itemId === item.id && d.status === "disetujui", // ASUMSI: field itemId
-        ),
-      }));
+      const perItem: DokumenItemPegawai[] = itemKegiatan.map((item) => {
+        // sama seperti halaman OPD admin: sudah bila file terisi
+        const d = daftarDokumen.find((x) => x.itemId === item.id && x.namaFile);
+        return { id: item.id, nama: item.nama, sudah: !!d, dokumenId: d?.id ?? null };
+      });
 
       return {
         pegawai,
@@ -232,7 +231,7 @@ export function susunRekapOpd(
         dokumenItem: milik[0].dokumen.perItem.map((item, i) => ({
           id: item.id,
           nama: item.nama,
-          disetujui: milik.filter((b) => b.dokumen.perItem[i].disetujui).length,
+          sudah: milik.filter((b) => b.dokumen.perItem[i].sudah).length,
           total: milik.length,
         })),
       },

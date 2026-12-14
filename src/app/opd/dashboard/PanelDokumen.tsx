@@ -48,7 +48,7 @@ export default function PanelDokumen({ namaKegiatan, baris }: Props) {
           <div className="mt-4">
             <p className="tabular text-sm text-ink-muted">
               <span className="font-semibold text-ink">{disetujui}</span> dari {baris.length}{" "}
-              dokumen disetujui
+              dokumen sudah diunggah
             </p>
             <div
               className="mt-1.5 h-2 overflow-hidden rounded-full bg-surface-muted"

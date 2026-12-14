@@ -363,7 +363,7 @@ export default function DaftarDokumenClient({ opd, kegiatan, item, dokumen, ungg
           <div className="w-full sm:w-64">
             <div className="tabular mb-1 flex justify-between text-sm text-ink">
               <span className="font-medium">
-                {ok} dari {total} dokumen disetujui
+                {ok} dari {total} dokumen sudah diunggah
               </span>
               <span className="text-ink-muted">{persen}%</span>
             </div>
@@ -373,7 +373,7 @@ export default function DaftarDokumenClient({ opd, kegiatan, item, dokumen, ungg
               aria-valuenow={persen}
               aria-valuemin={0}
               aria-valuemax={100}
-              aria-label={`Dokumen disetujui ${kegiatan.nama}`}
+              aria-label={`Dokumen sudah diunggah ${kegiatan.nama}`}
             >
               <div className="h-full bg-primary" style={{ width: `${persen}%` }} />
             </div>

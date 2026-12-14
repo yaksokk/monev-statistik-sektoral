@@ -762,7 +762,7 @@ export default function KegiatanClient({ daftar, idBerdata, hasilQuiz, isi, item
                           <p className="text-ink">{i.nama}</p>
                           {terpakai && (
                             <p className="text-xs text-ink-muted">
-                              Sudah ada dokumen disetujui, tidak bisa dihapus.
+                              Sudah ada dokumen yang diunggah, tidak bisa dihapus.
                             </p>
                           )}
                         </td>

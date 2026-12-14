@@ -4,7 +4,7 @@ export type StatusDokumen = "belum" | "disetujui";
 
 export const STATUS_LABEL: Record<StatusDokumen, string> = {
   belum: "Belum",
-  disetujui: "Disetujui",
+  disetujui: "Sudah",
 };
 
 export interface Opd {

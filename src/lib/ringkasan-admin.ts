@@ -6,6 +6,7 @@ import type {
   Dokumen,
   HasilQuiz,
   ItemDokumen,
+  Jangka,
   JenisQuiz,
   Kegiatan,
   Milestone,
@@ -272,9 +273,11 @@ export interface ProgresButir {
   persen: number; // 0-100, dibulatkan
 }
 
+export type ProgresPerJangka = Record<Jangka, ProgresButir>;
+
 export interface ProgresMonev {
-  indikator: ProgresButir;
-  output: ProgresButir;
+  indikator: ProgresPerJangka;
+  output: ProgresPerJangka;
 }
 
 // Link kosong atau hanya spasi dianggap belum ada
@@ -284,9 +287,19 @@ function hitungButir(butir: { linkDokumen?: string | null }[]): ProgresButir {
   return { berlink, total, persen: total === 0 ? 0 : Math.round((berlink / total) * 100) };
 }
 
+// Butir tanpa jangka (null) tidak masuk hitungan
+function hitungPerJangka(
+  butir: { jangka: Jangka | null; linkDokumen?: string | null }[],
+): ProgresPerJangka {
+  const per = (j: Jangka) => hitungButir(butir.filter((b) => b.jangka === j));
+  return { pendek: per("pendek"), menengah: per("menengah"), panjang: per("panjang") };
+}
+
 export function hitungProgresMonev(aspek: AspekMonev[], milestone: Milestone[]): ProgresMonev {
   return {
-    indikator: hitungButir(aspek.flatMap((a) => a.indikator)),
-    output: hitungButir(milestone.flatMap((m) => m.output)),
+    indikator: hitungPerJangka(aspek.flatMap((a) => a.indikator)),
+    output: hitungPerJangka(
+      milestone.flatMap((m) => m.output.map((o) => ({ ...o, jangka: m.jangka }))),
+    ),
   };
 }

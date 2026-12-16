@@ -270,6 +270,7 @@ export interface IndikatorKeberhasilan {
   id: string;
   teks: string;
   linkDokumen: string | null; // link dokumen dari admin, null = belum diisi
+  jangka: Jangka; // tambahan
 }
 
 // Satu baris tabel Monev Indikator Keberhasilan
@@ -293,5 +294,16 @@ export interface Milestone {
   id: string;
   tujuan: string;
   jadwal: string;
+  jangka: Jangka | null; // dari teks tujuan, null bila tidak dikenali
   output: OutputMilestone[];
 }
+
+export type Jangka = "pendek" | "menengah" | "panjang";
+
+export const JANGKA_URUT: Jangka[] = ["pendek", "menengah", "panjang"];
+
+export const JANGKA_LABEL: Record<Jangka, string> = {
+  pendek: "Jangka Pendek",
+  menengah: "Jangka Menengah",
+  panjang: "Jangka Panjang",
+};

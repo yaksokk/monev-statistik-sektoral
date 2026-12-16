@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Flag, Target, type LucideIcon } from "lucide-react";
-import type { ProgresButir, ProgresMonev } from "@/lib/ringkasan-admin";
+import type { ProgresButir, ProgresMonev, ProgresPerJangka } from "@/lib/ringkasan-admin";
+import { JANGKA_LABEL, JANGKA_URUT } from "@/lib/types";
 
 interface PropsKartu {
   href: string;
@@ -51,25 +52,54 @@ function KartuProgres({ href, ikon: Ikon, label, satuan, progres }: PropsKartu) 
   );
 }
 
-// Progres link dokumen Monev (tidak masuk penilaian), dibaca dari Supabase di page.tsx
+interface PropsBaris {
+  judul: string;
+  href: string;
+  ikon: LucideIcon;
+  satuan: string;
+  progres: ProgresPerJangka;
+}
+
+// Satu baris = tiga kartu, urut Pendek, Menengah, Panjang
+function BarisJangka({ judul, href, ikon, satuan, progres }: PropsBaris) {
+  return (
+    <div>
+      <h3 className="text-sm font-medium text-ink-muted">{judul}</h3>
+      <div className="mt-2 grid gap-4 sm:grid-cols-3">
+        {JANGKA_URUT.map((j) => (
+          <KartuProgres
+            key={j}
+            href={href}
+            ikon={ikon}
+            label={`${judul} · ${JANGKA_LABEL[j]}`}
+            satuan={satuan}
+            progres={progres[j]}
+          />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Progres link dokumen Monev per jangka (tidak masuk penilaian), dibaca dari Supabase di page.tsx
 export default function KartuProgresMonev({ progres }: { progres: ProgresMonev }) {
   return (
     <section aria-labelledby="judul-monev" className="mt-6">
       <h2 id="judul-monev" className="text-base font-semibold text-ink">
         Monev dokumen
       </h2>
-      <div className="mt-3 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        <KartuProgres
+      <div className="mt-3 space-y-5">
+        <BarisJangka
+          judul="Monev Indikator"
           href="/admin/monev-indikator"
           ikon={Target}
-          label="Monev Indikator"
           satuan="indikator"
           progres={progres.indikator}
         />
-        <KartuProgres
+        <BarisJangka
+          judul="Monev Milestone"
           href="/admin/monev-milestone"
           ikon={Flag}
-          label="Monev Milestone"
           satuan="output"
           progres={progres.output}
         />

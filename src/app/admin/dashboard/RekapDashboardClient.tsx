@@ -52,14 +52,10 @@ function Lencana({ nada, children }: { nada: keyof typeof NADA; children: ReactN
   );
 }
 
-// Sudah = semua pegawai OPD sudah unggah; selain itu tampil "jumlah/total"
+// Sudah = minimal satu pegawai OPD sudah unggah; belum ada yang unggah tampil "0/total"
 function SelDokumen({ sudah, total }: { sudah: number; total: number }) {
-  if (total > 0 && sudah === total) return <Lencana nada="hijau">Sudah</Lencana>;
-  return (
-    <Lencana nada={sudah === 0 ? "merah" : "kuning"}>
-      {sudah}/{total}
-    </Lencana>
-  );
+  if (sudah > 0) return <Lencana nada="hijau">Sudah</Lencana>;
+  return <Lencana nada="merah">0/{total}</Lencana>;
 }
 
 const nilaiAtauBelum = (n: number | null) =>
@@ -74,7 +70,7 @@ const tombolSekunder =
 // Kolom tabel OPD: jumlah pegawai, status tiap dokumen, dan nilai rata-rata
 // (belum mengerjakan dihitung 0)
 function susunKolomOpd(r: RingkasanKegiatan, dokumen: DokumenItemOpd[]): Kolom<BarisRekapOpd>[] {
-  const kolom: Kolom<BarisRekapOpd>[] = [
+    const kolom: Kolom<BarisRekapOpd>[] = [
     {
       id: "pegawai",
       judul: "Pegawai",
@@ -83,18 +79,17 @@ function susunKolomOpd(r: RingkasanKegiatan, dokumen: DokumenItemOpd[]): Kolom<B
     },
   ];
 
-  // satu kolom per item dokumen; urutan naik = yang belum upload di atas
+   // satu kolom per item dokumen; urutan naik = yang belum upload di atas
   for (const d of dokumen) {
-    const cari = (b: BarisRekapOpd) => b.dokumenItem.find((x) => x.id === d.id);
     kolom.push({
       id: `dok-${d.id}`,
       judul: d.nama,
       urut: (b) => {
-        const x = cari(b);
-        return x && x.total > 0 ? x.sudah / x.total : null;
+        const x = b.dokumenItem.find((i) => i.id === d.id);
+        return x && x.total > 0 ? (x.sudah > 0 ? 1 : 0) : null;
       },
       sel: (b) => {
-        const x = cari(b);
+        const x = b.dokumenItem.find((i) => i.id === d.id);
         return x ? <SelDokumen sudah={x.sudah} total={x.total} /> : "-";
       },
     });
@@ -376,7 +371,7 @@ export default function RekapDashboardClient({ kegiatan, ringkasan, baris, monev
             </h2>
             <p className="tabular text-sm text-ink-muted">
               {tampil.length} dari {baris.length} OPD · nilai adalah rata-rata pegawai, yang belum
-              mengerjakan dihitung 0 · dokumen "Sudah" bila semua pegawai sudah unggah · klik nama
+              mengerjakan dihitung 0 · dokumen "Sudah" bila minimal satu pegawai sudah unggah · klik nama
               OPD untuk melihat rekap pegawai
             </p>
           </div>

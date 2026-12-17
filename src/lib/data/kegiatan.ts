@@ -16,7 +16,7 @@ type BarisKegiatan = {
   unggah_dokumen_dibuka: boolean;
 };
 
-type BarisItem = { id: string; kegiatan_id: string; nama: string };
+type BarisItem = { id: string; kegiatan_id: string; nama: string, aktif: boolean };
 
 type BarisRingkasan = {
   kegiatan_id: string;
@@ -60,7 +60,7 @@ export function petakanKegiatan(b: BarisKegiatan): Kegiatan {
 }
 
 export function petakanItem(b: BarisItem): ItemDokumen {
-  return { id: b.id, kegiatanId: b.kegiatan_id, nama: b.nama };
+  return { id: b.id, kegiatanId: b.kegiatan_id, nama: b.nama, aktif: b.aktif };
 }
 
 // Sesi admin: RLS mengizinkan admin membaca semua kegiatan
@@ -79,7 +79,7 @@ export async function ambilItemDokumen(): Promise<ItemDokumen[]> {
   const supabase = await buatKlienServer();
   const { data, error } = await supabase
     .from("item_dokumen")
-    .select("id, kegiatan_id, nama")
+    .select("id, kegiatan_id, nama, aktif")
     .order("kegiatan_id")
     .order("urutan");
   if (error) throw new Error(`Gagal membaca item dokumen: ${error.message}`);
@@ -125,7 +125,7 @@ export async function ambilItemKegiatan(kegiatanId: string): Promise<ItemDokumen
   const supabase = await buatKlienServer();
   const { data, error } = await supabase
     .from("item_dokumen")
-    .select("id, kegiatan_id, nama")
+    .select("id, kegiatan_id, nama, aktif")
     .eq("kegiatan_id", kegiatanId)
     .order("urutan");
   if (error) throw new Error(`Gagal membaca item dokumen: ${error.message}`);

@@ -37,6 +37,7 @@ export interface ItemDokumen {
   id: string;
   kegiatanId: string;
   nama: string;
+  aktif: boolean;
 }
 
 export interface Kegiatan {

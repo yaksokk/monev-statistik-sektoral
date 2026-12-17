@@ -40,6 +40,7 @@ export interface DataDashboardAdmin {
 export interface DokumenItemPegawai {
   id: string;
   nama: string;
+  aktif: boolean;
   sudah: boolean; // file sudah diunggah
   dokumenId: string | null; // id baris dokumen untuk tombol lihat, null = belum unggah
 }
@@ -133,7 +134,8 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
 
   // dokumen dikelompokkan per pegawai sekali saja
   const itemKegiatan = data.itemList.filter((i) => i.kegiatanId === kegiatan.id);
-  const totalItem = itemKegiatan.length;
+  const idItemAktif = new Set(itemKegiatan.filter((i) => i.aktif).map((i) => i.id));
+  const totalItem = idItemAktif.size;
   const dokumenPerPegawai = new Map<string, Dokumen[]>();
   for (const d of data.dokumenList) {
     if (d.kegiatanId !== kegiatan.id || !d.penggunaId) continue;
@@ -179,13 +181,13 @@ export function susunRekapPegawai(kegiatan: Kegiatan, data: DataDashboardAdmin):
 
       const daftarDokumen = dokumenPerPegawai.get(pegawai.id) ?? [];
       const status: Record<StatusDokumen, number> = { belum: 0, disetujui: 0 };
-      for (const d of daftarDokumen) status[d.status] += 1;
+      // dokumen item nonaktif (Dokumentasi) tidak masuk hitungan progres
+      for (const d of daftarDokumen) if (idItemAktif.has(d.itemId)) status[d.status] += 1;
       const totalDokumen = status.belum + status.disetujui;
 
       const perItem: DokumenItemPegawai[] = itemKegiatan.map((item) => {
-        // sama seperti halaman OPD admin: sudah bila file terisi
         const d = daftarDokumen.find((x) => x.itemId === item.id && x.namaFile);
-        return { id: item.id, nama: item.nama, sudah: !!d, dokumenId: d?.id ?? null };
+        return { id: item.id, nama: item.nama, aktif: item.aktif, sudah: !!d, dokumenId: d?.id ?? null };
       });
 
       return {
@@ -229,12 +231,14 @@ export function susunRekapOpd(
         postTest: aktifPost ? rataDenganNol(milik.map((b) => b.postTest)) : null,
         nGain: tampilNGain ? rataDenganNol(milik.map((b) => b.nGain)) : null,
         // semua pegawai punya daftar item yang sama, jadi ambil dari pegawai pertama
-        dokumenItem: milik[0].dokumen.perItem.map((item, i) => ({
-          id: item.id,
-          nama: item.nama,
-          sudah: milik.filter((b) => b.dokumen.perItem[i].sudah).length,
-          total: milik.length,
-        })),
+        dokumenItem: milik[0].dokumen.perItem
+          .filter((item) => item.aktif)
+          .map((item) => ({
+            id: item.id,
+            nama: item.nama,
+            sudah: milik.filter((b) => b.dokumen.perItem.find((x) => x.id === item.id)?.sudah).length,
+            total: milik.length,
+          })),
       },
     ];
   });

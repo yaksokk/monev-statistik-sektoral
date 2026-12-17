@@ -20,7 +20,7 @@ export default async function DaftarDokumenPage() {
 
   // hanya item milik kegiatan aktif dan dokumen milik pegawai yang sedang login
   const [item, dokumen] = await Promise.all([
-    ambilItemKegiatan(kegiatan.id),
+    ambilItemKegiatan(kegiatan.id, true),
     ambilDokumenSaya(pengguna.id, opd.id, kegiatan.id),
   ]);
 

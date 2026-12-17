@@ -121,13 +121,17 @@ export async function ambilKegiatanAktif(): Promise<Kegiatan | null> {
   return data ? petakanKegiatan(data as BarisKegiatan) : null;
 }
 
-export async function ambilItemKegiatan(kegiatanId: string): Promise<ItemDokumen[]> {
+export async function ambilItemKegiatan(
+  kegiatanId: string,
+  hanyaAktif = false,
+): Promise<ItemDokumen[]> {
   const supabase = await buatKlienServer();
-  const { data, error } = await supabase
+  let kueri = supabase
     .from("item_dokumen")
     .select("id, kegiatan_id, nama, aktif")
-    .eq("kegiatan_id", kegiatanId)
-    .order("urutan");
+    .eq("kegiatan_id", kegiatanId);
+  if (hanyaAktif) kueri = kueri.eq("aktif", true);
+  const { data, error } = await kueri.order("urutan");
   if (error) throw new Error(`Gagal membaca item dokumen: ${error.message}`);
   return (data as BarisItem[]).map(petakanItem);
 }

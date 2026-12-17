@@ -8,6 +8,7 @@ import { buatKlienServer } from "@/lib/supabase/server";
 const HALAMAN = "/opd/daftar-dokumen";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PESAN_UNGGAH_TUTUP = "Unggah dokumen belum dibuka. Informasi selanjutnya akan disampaikan oleh admin.";
+const PESAN_ITEM_NONAKTIF = "Dokumen ini tidak perlu diunggah lagi.";
 
 type Klien = Awaited<ReturnType<typeof buatKlienServer>>;
 
@@ -61,6 +62,22 @@ export async function catatUnggahan(itemId: string, path: string, namaAsli: stri
   if (!aktif?.unggah_dokumen_dibuka) {
     await hapusBerkas(supabase, [path]);
     return galat(PESAN_UNGGAH_TUTUP);
+  }
+
+  // Item nonaktif (mis. Dokumentasi) tidak boleh diunggah lagi
+  const { data: item, error: galatItem } = await supabase
+    .from("item_dokumen")
+    .select("aktif")
+    .eq("id", itemId)
+    .maybeSingle();
+  if (galatItem) {
+    console.error("catatUnggahan (item):", galatItem.code, galatItem.message);
+    await hapusBerkas(supabase, [path]);
+    return galat("Gagal memeriksa dokumen. Coba lagi.");
+  }
+  if (!item?.aktif) {
+    await hapusBerkas(supabase, [path]);
+    return galat(PESAN_ITEM_NONAKTIF);
   }
 
   // File harus benar-benar ada di Storage dan tidak melebihi batas
